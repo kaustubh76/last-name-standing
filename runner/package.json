@@ -11,7 +11,11 @@
     "request": "tsx scripts/05-request.ts",
     "status": "tsx scripts/status.ts",
     "typecheck": "tsc --noEmit",
-    "oracle:find": "tsx scripts/oracle-find.ts"
+    "oracle:find": "tsx scripts/oracle-find.ts",
+    "league": "tsx scripts/10-league.ts",
+    "names": "tsx scripts/11-names.ts",
+    "season": "tsx scripts/12-season.ts",
+    "roles": "tsx scripts/roles.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

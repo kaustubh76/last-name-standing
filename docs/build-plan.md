@@ -541,19 +541,116 @@ If all pass, it returns `answer`. There is deliberately **no maximum delay**: a 
 - **The fork tests share `test/fork/ForkBase.sol`:** it skips without an RPC and pins 5 blocks behind the tip.
 - **The ETH/USD cadence has slowed to about 45 min** (rounds at …4628 → …7328 → …0088), against 1–31 min this morning. A round can take up to about 90 min before it can be settled. **Step 7 decision:** set the horizon to about 20 min, size Season 0 at about 3–4.5h, and have the keeper settle the moment both resolve rounds exist.
 
-### Step 5: Eliminator, deploy script, real tree on Sepolia
-- **Eliminator** (about 40 lines). Its only path is `arena.loserOf(round)` followed by `S.unregister`, and it refuses after finalize.
-- **`DeploySeason.s.sol(n)`** does the following in order. **It takes the season number from day one**, which makes rolling seasons cheap later.
-  1. Deploy Sₙ and the per-agent resolvers and fan registries through VerifiableFactory, with records written in the resolvers' `initialize` calls.
-  2. Register `sₙ` in L with no resolver.
-  3. The Arena registers the agents.
-  4. Grant the roles in 4.2.
-  5. Burn every other role.
-  6. The Arena calls `startSeason()`.
-- Register `lastname.eth` and 4 agent identity names (`lns.identity`) on Sepolia first.
-- **Done when:**
-  - `vol.s0.lastname.eth` and a test fan resolve in sepolia.app.ens.domains, the Explorer, the Universal Resolver on Etherscan, and `ens-cli`;
-  - a role-read script shows the Eliminator as Sₙ's only root holder.
+### Step 5: lastname.eth, Arena and the Season 0 tree on Sepolia
+
+The Eliminator was already built in Step 3.
+
+**Checked on-chain (Sat 11:40 IST):**
+- `lastname.eth`, `volbot.eth`, `mombot.eth`, `halfbot.eth` and `llmbot.eth` are all **AVAILABLE**.
+- Price via ETHRegistrar `0xf633…`, paid in MockUSDC `0x240b…` (6 decimals): `lastname` for 1 year = **8.00 USDC**; each `*bot` for 28 days (the minimum) = **0.61 USDC**.
+- **MockUSDC has a public `mint(address,uint256)`** (simulation succeeded).
+- Commit, then wait at least **60 s**, then register. That wait is why name registration lives in the TS runner, not a forge script.
+
+**Split, with one source of truth for the grants:**
+- **Solidity fork integration test.** Real ENSv2 contracts and the real Arena, with only the oracle mocked. It proves the three role assumptions left open from Step 3 and runs a full elimination on real ENS.
+- **TS runner scripts** (viem and the forge artifacts) do the live deploy.
+  - The node estimates gas (Step 1 gotcha). The scripts are idempotent and record everything in `deployments/sepolia.json`.
+  - They are rehearsed on an anvil fork first. `FAST_FORWARD=1` uses `evm_increaseTime` instead of waiting 60 s.
+  - `roles.ts` then audits the live deployment against the same rules the fork test asserts.
+
+**Grants, per contract** (no `UPGRADE` anywhere, ever):
+
+| Contract | Grants at `initialize` | After setup |
+|---|---|---|
+| L (under `lastname.eth`) | deployer: `REGISTRAR` only | same (adds `s1`, `hof` later) |
+| `lastname.eth` (ETHRegistry) | registrar gives the owner SET_SUBREGISTRY/RESOLVER (+ADMIN) and CAN_TRANSFER_ADMIN | the owner **revokes SET_SUBREGISTRY/RESOLVER (+ADMIN)** (shown possible by T6). Subregistry = L, resolver = **none** |
+| S₀ | Arena: `REGISTRAR | REGISTRAR_ADMIN`; Eliminator: `UNREGISTER` | `startSeason` (Step 7) removes the Arena's roles, leaving only the Eliminator |
+| fan registry ×4 | Arena: `REGISTRAR` | same |
+| agent resolver ×4 | deployer: ALL (temporarily), with `initialize` calls writing the records below | one `multicall` from the deployer, detailed below |
+
+The resolver `multicall` does the following:
+1. `grantSetterRoles`:
+   - `setAddress(·,60,·)` → Arena (fan addresses);
+   - `setText(·,"lns.score",·)` → Arena;
+   - `setText(·,"lns.thesis",·)` and `setText(·,"agent-status",·)` → agent key;
+   - `setText(·,"agent-endpoint[web]",·)` and `setText(·,"agent-context",·)` → deployer. These are **descriptive keys only**, so the web URL can be set in Step 8. This is disclosed on /proof.
+2. `revokeRootRoles(ALL, deployer)`.
+
+If the fork test shows `multicall` doesn't keep `msg.sender`, send the same calls as separate transactions.
+
+**Records on each agent credential** (written in the resolver's `initialize`):
+- `addr` (60) = vault.
+- `addr` (coinType `0x80000000 | 11155111`, ENSIP-11 Sepolia) = vault. The prize is paid to the governed vault.
+- ENSIP-26 `agent-context` = a strategy description.
+- ENSIP-28 data `accounts[11155111]` = `abi.encode(agentKey)`, and `accounts[11155111][<key lowercase>]` = `abi.encode(expiresAt, sig)`:
+  - `sig` is the agent key's EIP-712 signature over `Consent{node, accountChainId, account, expiresAt}`;
+  - the domain is `{name:"ENS Name Owned Accounts", version:"1", chainId}`.
+- ENSIP-31 data `payment-preference` = `0x0001 0000 03 aa36a7 00`, which is native ETH on Sepolia in ERC-7930.
+- `lns.identity` = `<label>bot.eth`.
+
+**Agent identity names.** `volbot.eth` and the other three have owner = agent key and their own PermissionedResolver (grants: agent key ALL), with `addr` = agent key. Each name stays alive after its agent is eliminated.
+
+**Files:**
+```
+contracts/test/fork/SeasonSetup.t.sol   real ENS + real Arena + MockOracle:
+    grants exactly as the table → registerAgent ×4 → registerFan → agent key writes lns.thesis (ok) / lns.score (refused)
+    → startSeason (Arena self-revokes on REAL EAC) → settle → lns.score written by Arena → Eliminator → agent + fan dead (UR)
+    → S₀ roles: Eliminator UNREGISTER only; Arena 0; deployer 0
+runner/src/ens.ts                       dnsEncode, namehash re-export, ERC-7930 + ENSIP-28 consent signing, ABIs (from forge out/)
+runner/src/artifacts.ts                 load abi+bytecode from contracts/out
+runner/scripts/10-league.ts             deploy ChainlinkRoundOracle, Arena("lastname.eth", oracle, feeds), registry L; PrizePool.bindArena
+runner/scripts/11-names.ts              mint 20 MockUSDC, approve; identity resolvers ×4; commit ×5 → wait 61 s → register ×5;
+                                        lastname.eth: subregistry L, no resolver; then burn repoint roles
+runner/scripts/12-season.ts <n>         S_n, fan registries, resolvers (records + setter grants + deployer root revoke);
+                                        L.register("s<n>") → S_n; arena.createSeason(n, S_n, "s<n>", 300, 1200, 15, 40); registerAgent ×4
+                                        (season stays in SETUP; Step 7 starts it once agents run)
+runner/scripts/roles.ts                 read-only audit of every row above + UR resolution of agent, identity and ancestor names
+```
+
+**Season 0 parameters:**
+- Commit window **5 min**; horizon **20 min** (Chainlink now updates about every 45 min, see Step 4).
+- Q3 thresholds **X1 = 0.15%**, **X2 = 0.40%**: rough 20-minute ETH moves, so neither question is a foregone conclusion.
+- Step 7 note: agents should read the **same Sepolia Chainlink feed's history**, not Binance, because the Sepolia prices (ETH $1411) may not track mainnet.
+
+**Run order:**
+1. `forge test` (the new SeasonSetup fork test, plus all 55 existing tests).
+2. Anvil fork rehearsal: 10 → 11 → 12 0 → roles, everything PASS, then delete the scratch record.
+3. Live on Sepolia: 10 → 11 → 12 0 → roles.
+
+**Done when:**
+- All tests pass, and the live `roles` audit is all PASS. Before the start, the Arena showing `REGISTRAR` on S₀ is marked "expected until startSeason".
+- `vol.s0.lastname.eth` resolves to its vault in sepolia.app.ens.domains, the Explorer and an Etherscan UR read.
+- `volbot.eth` resolves to the agent key.
+- `lastname.eth` and `s0` have no resolver.
+- Commit "Step 5: lastname.eth + Arena + Season 0 tree (live)". Then pause.
+
+**Cut if late:** the identity names first. That means dropping 4 resolvers, 4 registrations and `lns.identity`.
+
+### Step 5 result: Sat ~13:15 IST, live, role audit 29/29 PASS, 58/58 tests
+- **The fork integration test passed first time.** On real EAC it proves three things:
+  - the Arena gives up its own registrar roles;
+  - the Arena writes fan `addr` and `lns.score`;
+  - an agent key writes only `lns.thesis` and `agent-status`, nothing else.
+
+  Also proven: `multicall` keeps `msg.sender`, and the ENSIP-28 consent verifies through the Universal Resolver.
+- **The anvil rehearsal reached ALL PASS, and re-running sent no transactions** (nonce unchanged).
+- **Live addresses** (also in the README and `deployments/sepolia.json`):
+
+  | Contract | Address |
+  |---|---|
+  | Arena | `0xd3e9…aadf` |
+  | Eliminator | `0x3d4E…8495` |
+  | Oracle | `0x2894…a5cd` |
+  | L | `0xf4BE…57b3` |
+  | S₀ | `0x6877…7Dbc8` |
+
+- **Registered:** `lastname.eth` (1 year) and `volbot`, `mombot`, `halfbot` and `llmbot.eth` (28 days).
+- **The PrizePool is bound to the Arena.** That moved forward from Step 6.
+- **Season 0 is in SETUP.** Step 7 starts it once the agents are running.
+- **Still to do by hand:** open `sepolia.app.ens.domains/vol.s0.lastname.eth` and the Explorer in a browser to confirm the outside-tool view. I can't render those apps from the CLI.
+- **Deployer has 0.0708 ETH left.** Gas is negligible.
+
+**Estimate:** about 2.5–3h, so done by about 14:45 IST. CP2 is 20:00.
 
 ### Step 6: Agent vaults, meta-transaction commit and reveal
 - Configure each vault:

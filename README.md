@@ -10,7 +10,8 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 - [x] **Step 2:** ENSv2 behaviour proven against the live Sepolia deployment (12 fork tests, below)
 - [x] **Step 3:** Arena game logic + Eliminator (20 unit/fuzz tests; 47/47 overall)
 - [x] **Step 4:** Chainlink round-proof oracle (8 fork tests on real Sepolia rounds; 55/55 overall)
-- [ ] Step 5+: season tree on Sepolia, agent vaults, agents, web
+- [x] **Step 5:** `lastname.eth`, Arena, Eliminator, oracle and the Season 0 tree live on Sepolia; role audit ALL PASS (58/58 tests)
+- [ ] Step 6+: agent vault permissions, agents + keeper, web
 
 | What | Address / tx |
 |---|---|
@@ -20,6 +21,25 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 | Treasury roles (REFEREE request-only; COUNCIL approve/cancel; no signed rights) | [tx](https://sepolia.etherscan.io/tx/0x2fafd373490c2636cb74ec319781084b49c2736e8dce4d335eab8f5748ff6501) |
 | Prize request, txId 3: 0.05 ETH → PrizePool, unlocks 2026-12-06 03:56 UTC | [tx](https://sepolia.etherscan.io/tx/0x1f7646fa2304bfa05efba946f536f4f0b2976fe8f368ef632ab4301b96760f0e) |
 | Mismatched request, txId 4: 0.05 ETH → 0x…dEaD (to be cancelled) | [tx](https://sepolia.etherscan.io/tx/0x95f10101a5dcf4fa4d0d795f6f525345e602eb51ac373c1c23e4490d3a57f69a) |
+
+## Live on Sepolia: the league tree
+
+| Name / contract | What it is |
+|---|---|
+| [`lastname.eth`](https://sepolia.app.ens.domains/lastname.eth) | League namespace. **No resolver**; its owner has given up the right to repoint it |
+| registry L [`0xf4BE…57b3`](https://sepolia.etherscan.io/address/0xf4BEc50aba3cc6690073ec4fCa42070cBfE157b3) | Under `lastname.eth`. Deployer may only *register* (new seasons); no repoint, no upgrade |
+| `s0.lastname.eth` → season registry [`0x6877…7Dbc8`](https://sepolia.etherscan.io/address/0x6877F76486F125Fe09b9e8e078572B2D0a97Dbc8) | **No resolver.** Roles: Eliminator `UNREGISTER`; Arena `REGISTRAR` until the season starts, then nothing |
+| [`vol.s0.lastname.eth`](https://sepolia.app.ens.domains/vol.s0.lastname.eth), [`mom`](https://sepolia.app.ens.domains/mom.s0.lastname.eth), [`half`](https://sepolia.app.ens.domains/half.s0.lastname.eth), [`llm`](https://sepolia.app.ens.domains/llm.s0.lastname.eth) | Agent credentials, each with its own resolver and fan registry. Records: `addr` = Bloxchain vault (also ENSIP-11 Sepolia), ENSIP-26 `agent-context`, ENSIP-28 `accounts` + signed consent, ENSIP-31 `payment-preference` (native Sepolia ETH), `lns.identity` |
+| [`volbot.eth`](https://sepolia.app.ens.domains/volbot.eth), `mombot.eth`, `halfbot.eth`, `llmbot.eth` | Each agent's **own** identity, owned by its key. Survives elimination |
+| Arena [`0xd3e9…aadf`](https://sepolia.etherscan.io/address/0xd3e936fcaebed71f1591fd3388bd9dcce605aadf) · Eliminator [`0x3d4E…8495`](https://sepolia.etherscan.io/address/0x3d4E8E7Ce46Cf7e5CC4e381dA51fd0Acd6808495) · Oracle [`0x2894…a5cd`](https://sepolia.etherscan.io/address/0x289432ac797d76f95932b0434e51f50b2dc7a5cd) | Game, the only remover, round-proof prices |
+
+Resolver rights after setup: the **Arena** may write fan `addr` records and `lns.score`; each **agent key** may write its
+own `lns.thesis` and `agent-status`; the **setup key** keeps only the descriptive `agent-endpoint[web]` and `agent-context`.
+Nobody can change an agent's `addr`, accounts or payment preference.
+
+```sh
+cd runner && npm run roles -- 0     # audits every row above on-chain and resolves every name through the Universal Resolver
+```
 
 ## ENS evidence: what the league relies on, proven on live Sepolia
 
@@ -40,6 +60,7 @@ official ENSv2 contracts (VerifiableFactory, UserRegistry, PermissionedResolver,
 | Any role change is visible | `test_RoleChange_EmitsTokenRegenerated` | `TokenRegenerated(old, new)` and a new token id |
 | Resolver links work (Hall of Fame) | `test_LinkToNode_Works` | `alpha.hof` → `alpha.s1` resolves, and dies with it |
 | Keeping fan sign-up open is safe | `test_FanJoin_IntoDeadAgent_StaysDead` | A fan registered under a dead agent never resolves |
+| The real Arena on real ENS: roles, ENSIP-26/28/31 records, fan join, score writes, elimination | `SeasonSetup.t.sol` (3 tests) | Arena gives up its registrar right on real access control; agent and fan die; survivors untouched |
 
 ```sh
 cd contracts && set -a && . ../.env && set +a

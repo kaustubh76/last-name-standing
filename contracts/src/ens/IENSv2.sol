@@ -81,6 +81,7 @@ interface IPermissionedResolver {
     function grantRootRoles(uint256 roleBitmap, address account) external returns (bool);
     function revokeRootRoles(uint256 roleBitmap, address account) external returns (bool);
     function hasRootRoles(uint256 roleBitmap, address account) external view returns (bool);
+    function roles(uint256 resource, address account) external view returns (uint256);
     function multicall(bytes[] calldata calls) external returns (bytes[] memory);
     function resolve(bytes calldata name, bytes calldata data) external view returns (bytes memory);
 }
@@ -111,4 +112,50 @@ interface IAddrResolver {
 
 interface ITextResolver {
     function text(bytes32 node, string calldata key) external view returns (string memory);
+}
+
+/// @notice ENSIP-24 data records (ENSIP-28 accounts, ENSIP-31 payment-preference).
+interface IDataResolver {
+    function data(bytes32 node, string calldata key) external view returns (bytes memory);
+}
+
+/// @notice ENSIP-11 multichain addresses.
+interface IAddressResolver {
+    function addr(bytes32 node, uint256 coinType) external view returns (bytes memory);
+}
+
+/// @notice registrar/ETHRegistrar.sol: commit (wait >= MIN_COMMITMENT_AGE), then register; pays in an ERC-20.
+interface IETHRegistrar {
+    function commit(bytes32 commitment) external;
+    function makeCommitment(
+        string calldata label,
+        address owner,
+        bytes32 secret,
+        address subregistry,
+        address resolver,
+        uint64 duration,
+        bytes32 referrer
+    ) external pure returns (bytes32);
+    function register(
+        string calldata label,
+        address owner,
+        bytes32 secret,
+        address subregistry,
+        address resolver,
+        uint64 duration,
+        address paymentToken,
+        bytes32 referrer
+    ) external returns (uint256 tokenId);
+    function getRegisterPrice(string calldata label, uint64 duration, address paymentToken)
+        external
+        view
+        returns (uint256 base, uint256 premium);
+}
+
+/// @notice Sepolia MockUSDC: public mint.
+interface IMockERC20 {
+    function mint(address to, uint256 amount) external;
+    function approve(address spender, uint256 amount) external returns (bool);
+    function allowance(address owner, address spender) external view returns (uint256);
+    function balanceOf(address account) external view returns (uint256);
 }

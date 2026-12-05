@@ -29,6 +29,47 @@ export interface RequestRecord {
   resolveTx?: Hex;
 }
 
+export interface LeagueRecord {
+  parent: string;
+  oracle?: { address: Address; deployTx: Hex };
+  arena?: { address: Address; eliminator: Address; deployTx: Hex };
+  registryL?: { address: Address; deployTx: Hex };
+  prizePoolBindTx?: Hex;
+}
+
+export interface NameRecord {
+  name: string;
+  owner: Address;
+  subregistry: Address;
+  resolver: Address;
+  secret: Hex;
+  commitTx?: Hex;
+  registerTx?: Hex;
+  burnTx?: Hex; // parent only: repoint rights revoked
+}
+
+export interface SeasonAgentRecord {
+  label: string;
+  name: string;
+  vault: Address;
+  key: Address;
+  resolver: Address;
+  fanRegistry: Address;
+  resolverTx?: Hex;
+  setupTx?: Hex; // setter grants + setup-key root revoke
+  registerTx?: Hex;
+}
+
+export interface SeasonRecord {
+  label: string;
+  registry: Address;
+  registryTx?: Hex;
+  parentEntryTx?: Hex;
+  createTx?: Hex;
+  startTx?: Hex;
+  agents: SeasonAgentRecord[];
+}
+
 export interface Deployments {
   chainId: number;
   prizePool?: { address: Address; deployTx?: Hex; prizeWei: string };
@@ -36,6 +77,9 @@ export interface Deployments {
   treasuryRoles?: { configTx: Hex; roles: Record<string, Address[]> };
   requests: Record<string, RequestRecord>;
   funding: Record<string, Hex[]>;
+  league?: LeagueRecord;
+  names?: Record<string, NameRecord>;
+  seasons?: Record<string, SeasonRecord>;
 }
 
 export function loadDeployments(): Deployments {

@@ -97,5 +97,125 @@
         "0x9c566bBC7b7378458eA8aF71D11331d5c45B25a0"
       ]
     }
+  },
+  "league": {
+    "parent": "lastname.eth",
+    "oracle": {
+      "address": "0x289432ac797d76f95932b0434e51f50b2dc7a5cd",
+      "deployTx": "0xecf67106705a9a641c10abb7fcb6285757a3be6e356cbd78eabaf8258e12365b"
+    },
+    "arena": {
+      "address": "0xd3e936fcaebed71f1591fd3388bd9dcce605aadf",
+      "eliminator": "0x3d4E8E7Ce46Cf7e5CC4e381dA51fd0Acd6808495",
+      "deployTx": "0xf59107dd06c9487fe89b5b61016851fa393016298707074ff4c8f7570afd51c8"
+    },
+    "registryL": {
+      "address": "0xf4BEc50aba3cc6690073ec4fCa42070cBfE157b3",
+      "deployTx": "0x786445ae1b2e6a4e201c81e1a91c71a6e417b3a179e787c44974dbfb6b0d65e8"
+    },
+    "prizePoolBindTx": "0x5aabb2eba7ee4933ef184f643920f9d2ae3e19aec4efa593a6b110b3734ef851"
+  },
+  "names": {
+    "parent": {
+      "name": "lastname.eth",
+      "owner": "0xe7A903aD402F2D670723038dc43337CC086DC850",
+      "subregistry": "0xf4BEc50aba3cc6690073ec4fCa42070cBfE157b3",
+      "resolver": "0x0000000000000000000000000000000000000000",
+      "secret": "0x750873dc674751669846bdb2c9cce55c10490a238dcf68c9f66e37f297199af5",
+      "commitTx": "0x5e44fa1f15685390c0e81b47cc3ac7f9483dce73118bde8a66323552154df17c",
+      "registerTx": "0x6ec5bef29fb641a6afd7064bdc5e1cd96183cfec24e9719d44f81979659d12a0",
+      "burnTx": "0xef32ff1b249361d711e67f905e6f2f6239c2abcd11de799adcd9f25eb61d1911"
+    },
+    "volbot": {
+      "name": "volbot.eth",
+      "owner": "0x9Ac1552d680a99562e807f20E3E5771296462bA3",
+      "subregistry": "0x0000000000000000000000000000000000000000",
+      "resolver": "0x4F2Ad18469df50b225988cc65b17bD597E758348",
+      "secret": "0x5aecbb3c99c27967b3b400298e7e49423a7e6bc304a75a9c69bae67f9ee40061",
+      "commitTx": "0xb2b361cc4ab2b92b0aca1bff5b220f95fee91d13edbd31a661e6535f1da3e49d",
+      "registerTx": "0xee69fa9dcdc7679634648838699060945a12262cb85930f38474c64f3e292ddf"
+    },
+    "mombot": {
+      "name": "mombot.eth",
+      "owner": "0x8A7E8c9cd6F5305beB5bB79a124ec8102b3aDa23",
+      "subregistry": "0x0000000000000000000000000000000000000000",
+      "resolver": "0xC45B630F2129bA1640300Ee248Cd962D0fee7d67",
+      "secret": "0xfe36bfc00cbab7cc0ffbb9cd7e1e7adc9f9931a3e4d439d016f4bcaf602d30ce",
+      "commitTx": "0x42a3404f8214f35f140ff23c17a8fa9af27522669cf4e7c461fa3b0a00af2770",
+      "registerTx": "0x0e58a2f01569f6b6dd47ced5c8b48fef5d4744eeddcebfeead6cdf375aad73b4"
+    },
+    "halfbot": {
+      "name": "halfbot.eth",
+      "owner": "0x5802c25FfFCcB34d8DD5B9e04a0D8062B4182b88",
+      "subregistry": "0x0000000000000000000000000000000000000000",
+      "resolver": "0x4270785B9758a4e2C648DD632613E4B79A3016c7",
+      "secret": "0x6301c7a0fce3550fd4395153a0a93a282d30cee6109e84b282d942549409f0aa",
+      "commitTx": "0xb4be71ff84ffb620516949c5904e1e844feb022c7d5cb1de93ea02d17505dffa",
+      "registerTx": "0xa0dc11a3a6faf95cd5d7371629e60b92d2cd24d65f7ab682f5e2e6db29c5b0db"
+    },
+    "llmbot": {
+      "name": "llmbot.eth",
+      "owner": "0x81b90af5F4c10db2DAA53c8fEDCf12fF8706a246",
+      "subregistry": "0x0000000000000000000000000000000000000000",
+      "resolver": "0x4c0F9880Da5bfBd507Ae42E6dD274FBc10785aC6",
+      "secret": "0xb74675a806317e787be3c1275d3a98cfaaa7fc9d37a4b27c81bbeec879e85db6",
+      "commitTx": "0x8e3898b4c31ba1eb4aeca58497fa976013a68016c778256bde435e35a28cb229",
+      "registerTx": "0x9b899099b8f7a2460548db4569d64b77611cfaa3b56536aa206011d5207596bb"
+    }
+  },
+  "seasons": {
+    "0": {
+      "label": "s0",
+      "registry": "0x6877F76486F125Fe09b9e8e078572B2D0a97Dbc8",
+      "agents": [
+        {
+          "label": "vol",
+          "name": "vol.s0.lastname.eth",
+          "vault": "0x8496a139aA0Ad2e7d7A3D2b8318fa16582a5e73E",
+          "key": "0x9Ac1552d680a99562e807f20E3E5771296462bA3",
+          "resolver": "0x83f6A9E3eb43F4Fdc7Ca54f55e12D21E264Dabb7",
+          "fanRegistry": "0xbb9ff50D23c24dF13fF87285487d02E93b504012",
+          "resolverTx": "0x19c2edcdabab99a556f46929da79d839a7d7a0a19f0e604f617536c02c9e4ebf",
+          "setupTx": "0xe7c1cdea16bf35e687aa4b991e0e4172f401be39f19e35521eb8c5abaa922163",
+          "registerTx": "0x9c7ead2c68fa75129fdaf52e13f31898f7241e6d09456ab936fbee83b74666e3"
+        },
+        {
+          "label": "mom",
+          "name": "mom.s0.lastname.eth",
+          "vault": "0x5b54ffafb8993fc82C1965443AF237838aAbe71A",
+          "key": "0x8A7E8c9cd6F5305beB5bB79a124ec8102b3aDa23",
+          "resolver": "0x93403731A23dfc070599A1877cE0CEACe06620E8",
+          "fanRegistry": "0xC1c2EBfCBC171C11443Fe4185EbB59eae4b2F5f0",
+          "resolverTx": "0x9461a18cad0409767511301575934a91c1325cc7ac3aa5fd4fa6aa121ed870bc",
+          "setupTx": "0x56f84f89f0117495674ee1670638f2bdd8f69901fef547fc4ca15cab904bb3ac",
+          "registerTx": "0xb35b6a73e4b21d7f27c8ef7d659624c526f0beeefc666f943b415bf64279e39e"
+        },
+        {
+          "label": "half",
+          "name": "half.s0.lastname.eth",
+          "vault": "0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+          "key": "0x5802c25FfFCcB34d8DD5B9e04a0D8062B4182b88",
+          "resolver": "0x4380D532b535B14b5294e9f00edc87f4507Fa889",
+          "fanRegistry": "0x81024A6EB6c50fc7662725eAd5EE7A7cf64DbD16",
+          "resolverTx": "0x45d4f3be9d3244f191a7ed2a462009564e60b3457f7a7ca37e9f71457c25801a",
+          "setupTx": "0x1ac481f98ec103e19e80d87d0c6c3d911b5d35908d956ea9811a5a732b5b15bc",
+          "registerTx": "0x2905c2d86f53927c0121783a7e1b15cfe342be42d5b2a8a7e3719e19399df6c6"
+        },
+        {
+          "label": "llm",
+          "name": "llm.s0.lastname.eth",
+          "vault": "0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+          "key": "0x81b90af5F4c10db2DAA53c8fEDCf12fF8706a246",
+          "resolver": "0x1f979ca78b7eBb441C840DF47231EC8fB3182797",
+          "fanRegistry": "0xb15665645221dB200bf4B8f7E588aB9152867670",
+          "resolverTx": "0x6f1ae0ae40ce4ca79ddec391470f8cb074b84a74f7727d845b36240c03329266",
+          "setupTx": "0xcd2b58987f6303db5959a5361c0672623d142f33bc4fa78328729be893eb5cab",
+          "registerTx": "0xe91b3a0eba257e1f8bc8366c14de56b8620a1ca64115e65034e346036f6e33a6"
+        }
+      ],
+      "registryTx": "0xc8d6f7e963eb246036bbd047ca68a711e53c5a1d8517a1b586d2ecf11688118b",
+      "parentEntryTx": "0x9c64969711b0cc6847fc8df08ddd24c0baf9992964ee055a8447e44a49087e56",
+      "createTx": "0xd8def63c08d543dcb7b36bb1e53ed820f503ccd941b09018d9dff03beceeba84"
+    }
   }
 }
