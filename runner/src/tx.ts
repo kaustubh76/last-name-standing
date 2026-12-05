@@ -1,3 +1,4 @@
+import { ALL_ERROR_ABI, explainError } from "@bloxchain/sdk";
 import { encodeDeployData, type Abi, type Address, type Hex, type TransactionReceipt, type WalletClient } from "viem";
 import { chain, etherscanTx, pub } from "./env.js";
 
@@ -65,4 +66,44 @@ export async function waitForCode(address: Address) {
     await new Promise((r) => setTimeout(r, 1500));
   }
   throw new Error(`no code at ${address} after waiting`);
+}
+
+export interface Refused {
+  hash: Hex;
+  error: string;
+  args: string;
+}
+
+const show = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x));
+
+/** Why a call reverts (eth_call, nothing sent). Returns undefined when it would SUCCEED. */
+export async function whyRefused(from: Address, to: Address, data: Hex, abi: Abi = []): Promise<{ error: string; args: string } | undefined> {
+  try {
+    await pub.call({ account: from, to, data });
+    return undefined;
+  } catch (e) {
+    const x = explainError(e, { abi: [...abi, ...ALL_ERROR_ABI] });
+    return { error: x.errorName, args: show(x.args) };
+  }
+}
+
+/**
+ * Sends a call that MUST be refused, so the refusal is on-chain with a link: simulate first and
+ * require exactly `expect`, then send with a fixed gas limit (an estimate would refuse to send),
+ * then require a reverted receipt.
+ */
+export async function sendRejected(wallet: WalletClient, to: Address, data: Hex, expect: string, abi: Abi, label: string): Promise<Refused> {
+  const account = wallet.account!;
+  const why = await whyRefused(account.address, to, data, abi);
+  if (!why) throw new Error(`${label}: would SUCCEED, not sending`);
+  if (why.error !== expect) throw new Error(`${label}: refused with ${why.error} ${why.args}, expected ${expect}`);
+  const gas = 3_000_000n;
+  const hash = await wallet.sendTransaction({ account, chain, to, data, gas });
+  const receipt = await pub.waitForTransactionReceipt({ hash });
+  if (receipt.status !== "reverted") throw new Error(`${label}: landed as ${receipt.status}, expected reverted: ${etherscanTx(hash)}`);
+  // Out of gas also reverts, for the wrong reason: a real refusal stops well short of the limit.
+  if (receipt.gasUsed * 100n >= gas * 95n) throw new Error(`${label}: used ${receipt.gasUsed} of ${gas} gas, looks like out-of-gas: ${etherscanTx(hash)}`);
+  await caughtUp(receipt);
+  console.log(`  ✗ ${label}: ${why.error} ${why.args}  ${etherscanTx(hash)}`);
+  return { hash, ...why };
 }

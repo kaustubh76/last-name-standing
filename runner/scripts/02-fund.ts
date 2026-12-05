@@ -5,10 +5,11 @@ import { addr, etherscanTx, pub, wallet, type Role } from "../src/env.js";
 import { loadDeployments, saveDeployments } from "../src/deployments.js";
 
 const GAS_TARGETS: [Role, bigint][] = [
-  ["BROADCASTER", parseEther("0.01")],
+  ["BROADCASTER", parseEther("0.02")], // Step 1 batches; from Step 7, every agent commit/reveal relay
   ["REFEREE", parseEther("0.003")],
   ["COUNCIL1", parseEther("0.003")],
   ["COUNCIL2", parseEther("0.003")],
+  ["AGENT_VOL", parseEther("0.001")], // Step 6 evidence: sends two refused transactions itself
 ];
 const TREASURY_TARGET = parseEther(process.env.TREASURY_FUND_ETH ?? "0.06");
 

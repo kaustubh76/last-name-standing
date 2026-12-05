@@ -15,7 +15,11 @@
     "league": "tsx scripts/10-league.ts",
     "names": "tsx scripts/11-names.ts",
     "season": "tsx scripts/12-season.ts",
-    "roles": "tsx scripts/roles.ts"
+    "roles": "tsx scripts/roles.ts",
+    "vaults:config": "tsx scripts/13-vaults.ts",
+    "vaults:evidence": "tsx scripts/14-vault-evidence.ts",
+    "vaults": "tsx scripts/vaults.ts",
+    "vaults:smoke": "tsx scripts/vault-smoke.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

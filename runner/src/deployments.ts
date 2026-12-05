@@ -70,6 +70,24 @@ export interface SeasonRecord {
   agents: SeasonAgentRecord[];
 }
 
+/** Step 6: the agent policy installed on a vault (two signed batches). */
+export interface VaultPolicyRecord {
+  agentKey: Address;
+  guardTx?: Hex; // REGISTER_FUNCTION commit/reveal + Arena allowlisted
+  rbacTx?: Hex; // LNS_AGENT role + relay rights for the broadcaster
+}
+
+/** A refused action, sent on purpose so the refusal is on-chain. */
+export interface EvidenceRecord {
+  what: string;
+  from: Address; // who sent the transaction
+  signer?: Address; // who signed the meta-transaction, when relayed
+  to: Address;
+  error: string;
+  args: string;
+  tx: Hex;
+}
+
 export interface Deployments {
   chainId: number;
   prizePool?: { address: Address; deployTx?: Hex; prizeWei: string };
@@ -80,6 +98,8 @@ export interface Deployments {
   league?: LeagueRecord;
   names?: Record<string, NameRecord>;
   seasons?: Record<string, SeasonRecord>;
+  vaults?: Record<string, VaultPolicyRecord>;
+  evidence?: Record<string, EvidenceRecord>;
 }
 
 export function loadDeployments(): Deployments {

@@ -652,18 +652,123 @@ runner/scripts/roles.ts                 read-only audit of every row above + UR 
 
 **Estimate:** about 2.5–3h, so done by about 14:45 IST. CP2 is 20:00.
 
-### Step 6: Agent vaults, meta-transaction commit and reveal
-- Configure each vault:
-  1. `REGISTER_FUNCTION` for `commit` and `reveal`;
-  2. allowlist the Arena as the target of those two selectors;
-  3. `CREATE_ROLE LNS_AGENT` (at most 1 wallet) with `SIGN_META_REQUEST_AND_APPROVE` on the handler + both selectors;
-  4. give the broadcaster `EXECUTE_META_REQUEST_AND_APPROVE` on the same;
-  5. `ADD_WALLET` the agent key.
-- Bind the PrizePool to the Arena.
-- **Done when** these tx links are collected:
-  - **allowed:** an agent-signed commit, submitted by the broadcaster, lands in the Arena;
-  - **rejected:** the agent signs a native transfer; the agent targets an address that isn't allowlisted; the agent calls the Treasury.
-- **Fallback** if the custom-role meta-transaction path fails by Sat 23:00 IST: agents call the Arena from their own EOAs. Bloxchain then shows only the Treasury, which still meets the requirement but is a weaker story.
+### Step 6: Governed agent vaults (Bloxchain policy: commit and reveal on the Arena, nothing else)
+
+**Goal.** Each agent's key can make its vault do exactly two things: `commit` and `reveal` on the Arena, relayed by the broadcaster. Everything else is refused on-chain, with Etherscan links that prove it.
+
+**Checked in source** (`@bloxchain/contracts` 2.0.0 `GuardController.sol`, `EngineBlox.sol`, `RuntimeRBAC.sol`, `BasicAccount.sol`), and read live on Sat 15:35 IST:
+- **The vaults are bare:** 3 system roles, 30 built-in functions, broadcaster = BROADCASTER, balance 0. Gas costs about 0.00057 gwei, so it doesn't matter.
+- **Path.** The broadcaster calls `vault.requestAndApproveExecution(metaTx)`. EngineBlox then runs these checks, in order:
+  1. **Relay right:** the caller (the broadcaster) needs `EXECUTE_META_REQUEST_AND_APPROVE` on both the execution selector and the handler.
+  2. **Signature:** the signer (the agent key) needs `SIGN_META_REQUEST_AND_APPROVE` on both; its nonce must be next in sequence (per signer); the signature is EIP-712.
+  3. **Allowlist:** the (selector, target) pair must be on it.
+  4. **Call:** the vault calls the Arena, so `msg.sender` = the vault, which is exactly what the Arena's vault-bound commit needs.
+- **The handler doesn't restrict functions.** The `requestAndApproveExecution` schema has `enforceHandlerRelations = false`, so it can run any *registered* function. Without that, a custom function couldn't run through it.
+- **Registering a function.** `REGISTER_FUNCTION`, run through the guard config batch, creates a non-protected schema with handlers = [itself]. The owner signs; the broadcaster submits `guardConfigBatchRequestAndApprove`. This is the same shape as Step 1's role batch.
+- **The broadcaster's built-in role can take the new rights.** `ADD_FUNCTION_TO_ROLE` on the protected `BROADCASTER_ROLE` is allowed; only adding or removing its *wallets* is blocked. So no separate relay role is needed.
+- **Inner Arena reverts don't revert the outer transaction:** the record just goes FAILED. The relay helper must check and decode the inner result.
+- **The vault can't send money through the Arena:** the Arena has no payable function and no `receive`. A signed call that adds `value` fails inside, and no ETH moves. That matters later, because the champion's vault receives the prize.
+- **A note for the README, to be honest about it:** the owner (DEPLOYER) stays root on every account. Each change it makes is an on-chain event, and `npm run vaults` audits the result.
+
+**Policy for each vault** (4 vaults, 2 signed batches each, so 8 transactions). It is defined once in `src/vault.ts` and used by both the config script and the audit.
+
+| Batch | Actions |
+|---|---|
+| Guard (owner signs, broadcaster submits) | `REGISTER_FUNCTION commit(uint256,uint256,bytes32)` and `reveal(uint256,uint256,uint8[4],bytes32)`. Operation `LNS_PLAY`; supported actions: SIGN + EXECUTE_META_REQUEST_AND_APPROVE only. Then `ADD_TARGET_TO_WHITELIST` (commit, Arena) and (reveal, Arena) |
+| RBAC (same) | `CREATE_ROLE LNS_AGENT` (max 1 wallet). `ADD_WALLET` the agent key. `ADD_FUNCTION_TO_ROLE LNS_AGENT`: SIGN_META_REQUEST_AND_APPROVE on `requestAndApproveExecution`, `commit` and `reveal`. `ADD_FUNCTION_TO_ROLE BROADCASTER_ROLE`: EXECUTE_META_REQUEST_AND_APPROVE on `commit` and `reveal` |
+
+- Never `SIGN_META_APPROVE` or `CANCEL`, and no native-transfer right for anyone.
+- The signatures are checked against the forge artifact's `methodIdentifiers` (`e2543d7c` and `c6bd0ba5`), so a typo can't register the wrong selector.
+- `handlerForSelectors` is read from the on-chain schema with `resolveHandlerForSelectors`, as in Step 1.
+
+**Files** (no contract changes):
+```
+runner/src/vault.ts               policy (above); signArenaCall(agent, vault, fn, args, {target?, value?}) via createMetaTxParams
+                                  (deadline 300 s, readAs = agent key) + MetaTransactionSigner; relay(metaTx) as BROADCASTER with
+                                  BLOX_GAS, returns {hash, ok, innerError} decoded with the Arena ABI. Step 7's agents call only this.
+runner/src/tx.ts                  + sendRejected(wallet, to, data, expectedError): simulate → require that exact error →
+                                  send with explicit gas (no estimate) → require receipt status "reverted" → {hash, error, args}
+runner/scripts/13-vaults.ts       per vault: guard batch if commit/reveal not registered or Arena not allowlisted; RBAC batch if
+                                  LNS_AGENT missing. Idempotent, records every tx; `waitForTransactionAndAssertInner` on each
+runner/scripts/vaults.ts          read-only audit (exit 1 on FAIL) + the six rejections below simulated (no tx)
+runner/scripts/14-vault-evidence.ts  sends the six rejections as real reverted txs; skips any already recorded
+runner/scripts/vault-smoke.ts     FORK ONLY. Refuses unless the RPC is 127.0.0.1/localhost AND answers `anvil_nodeInfo`.
+                                  startSeason(0) on the fork → 4 agents commit through their vaults (Arena `Committed` from each
+                                  vault) → warp → reveal (`Revealed`) → replay of a used signature rejected (nonce) → a commit
+                                  signed with value>0 from a funded vault fails inside, vault balance unchanged
+runner/scripts/02-fund.ts         + AGENT_VOL 0.001 ETH (it sends two rejected txs itself); BROADCASTER target 0.01 → 0.02 (Step 7 relays)
+runner/src/deployments.ts         + vaults{key: {agentKey, guardTx, rbacTx}}, evidence{label: {from, to, error, args, tx}}
+runner/package.json               vaults:config, vaults, vaults:evidence, vaults:smoke
+README.md                         "Governed agents (Bloxchain)": per-vault policy table, rejected-actions table with links
+```
+
+**The six rejections**, sent live as real reverted transactions, each with its decoded error recorded:
+
+| Label | Attempt | Expected error |
+|---|---|---|
+| `withdraw` | The agent key calls its vault's `executeWithTimeLock` (native, to itself) | `NoPermission(agent)` |
+| `treasury` | The agent key calls the Treasury's `executeWithTimeLock` (native, to itself) | `NoPermission(agent)` |
+| `off-allowlist` | Agent-signed `commit` aimed at the PrizePool instead of the Arena | `TargetNotWhitelisted(prizePool, commit)` |
+| `other-function` | Agent-signed Arena `registerFan` through the vault | `ResourceNotFound(registerFan)`, because it isn't registered |
+| `cross-agent` | `mom`'s key signs a `commit` for `vol`'s vault | `SignerNotAuthorized(mom)` |
+| `escalate` | `vol`'s key signs a role batch granting itself native-transfer rights | `SignerNotAuthorized(vol)` |
+
+**The allowed action, live.** An allowed commit only succeeds once a round is open, and opening Season 0 without agents running would give everyone a missed round, then eliminate whoever has the lowest labelhash. So:
+- the allowed path is **proven now on a Sepolia fork** against the live vault config (`vault-smoke`);
+- the **live link is the first commit of Season 0 (Step 7)**, recorded in the same table.
+
+**Run order:**
+1. Anvil fork rehearsal (tip−5, scratch `DEPLOYMENTS_FILE`), with everything PASS:
+   1. fund;
+   2. `vaults:config`;
+   3. `vaults` (audit);
+   4. `vaults:evidence`;
+   5. `vaults:smoke`;
+   6. `vaults:config` again, which must send 0 transactions.
+2. Live on Sepolia: fund → `vaults:config` → `vaults` → `vaults:evidence` → `vaults`.
+3. `npm run typecheck`; `forge test` (still 58/58).
+4. README; refresh `docs/build-plan.md`; scan for `.env` and `_PK=0x…`.
+5. Commit "Step 6: governed agent vaults (commit/reveal on the Arena only)". Then pause.
+
+**Done when:**
+- The live `vaults` audit is ALL PASS for all 4 vaults:
+  - `commit`/`reveal` registered with exactly those 2 actions;
+  - allowlist = [Arena] for each;
+  - `LNS_AGENT` = [the agent key] with exactly 3 grants;
+  - the agent key holds no other role;
+  - the broadcaster holds EXECUTE only;
+  - no role anywhere has SIGN_META_APPROVE/CANCEL or a native grant;
+  - all 6 simulated rejections match.
+- 6 reverted transactions are live, with links and decoded errors in the README.
+- The fork smoke test shows 4 commits and 4 reveals landing in the Arena from the vault addresses.
+
+**If it fails:**
+- `CannotModifyProtected` or a similar error on `BROADCASTER_ROLE`: create `LNS_RELAY` (max 1 wallet) holding the broadcaster instead.
+- The SDK signer refuses to sign for an unauthorised signer (in `cross-agent` or `escalate`): build the digest with the vault's `generateUnsignedMetaTransactionForNew` view and sign it directly.
+- The whole meta-transaction path dead by Sat 23:00 IST: agents call from their own EOAs, as in the original fallback.
+
+**Estimate:** about 2–2.5h, so done by about 18:00 IST, ahead of the 23:00 slot.
+
+### Step 6 result: Sat ~16:45 IST, live, vault audit 50/50 PASS, 58/58 tests
+- **All 4 vaults carry the policy:** 8 owner-signed batches, all recorded in `deployments/sepolia.json`. Relay rights went straight onto the protected `BROADCASTER_ROLE`, so the `LNS_RELAY` fallback wasn't needed.
+- **The six refusals are live.** Each one:
+  - was simulated first and had to fail with exactly the expected error;
+  - is confirmed independently with `cast`: status 0, gas used 35k–144k of 3M, so none ran out of gas.
+- **Fork rehearsal, run twice from scratch, all PASS:**
+  - 4 commits and 4 reveals relayed through the vaults and recorded by the Arena;
+  - a replayed signature refused with `InvalidNonce`;
+  - a commit carrying 0.005 ETH failed inside, and the vault kept its ETH.
+- **Bugs found and fixed:**
+  - The relay helper judged success by whether a decoded error was present. A revert with no data (ETH sent to a non-payable function) is FAILED with nothing to decode, so it now uses the record's status.
+  - **publicnode stale reads also hit Bloxchain**, in two ways:
+    - a schema read right after the guard batch;
+    - the signer's nonce, in `createMetaTxParams`.
+
+    Reads are now retried, and signing re-runs when the SDK's pre-send simulation says `InvalidNonce`. Nothing is sent in between, so a retry can't double-submit.
+- **Rehearsal only:** the anvil fork's priority fee is 1 gwei, about 1,800× Sepolia, so the fork accounts were topped up with `anvil_setBalance`.
+- **For Step 7:**
+  - the agents call `signAndRelay(agent, vault, arena, "commit" | "reveal", args)`;
+  - the first live commit fills the README's "allowed" row.
 
 ### Step 7: Runner (keeper + 4 agents) and Season 0 overnight
 - **Fleet discovery:** read living agents from Sₙ's events and `getStatus`, and each agent's key from its ENSIP-28 record. Only the private keys come from env.
@@ -673,6 +778,10 @@ runner/scripts/roles.ts                 read-only audit of every row above + UR 
   - `vol`: realised volatility → P(|move| > X) under a normal model.
   - `llm`: Claude, given recent candles, returns JSON probabilities plus a thesis. Load the `claude-api` skill at this step and use a current model.
 - **Commit flow:** persist `p` and the salt to disk **before** committing; reveal at `T_lock`; write the thesis after commit closes.
+- **Every commit and reveal goes through `src/vault.ts`** (built in Step 6).
+  - The broadcaster sends one transaction at a time (one EOA nonce).
+  - Each agent signs only after its previous meta-transaction has landed (Bloxchain nonces run in sequence per signer).
+  - The first live commit of Season 0 is recorded as the "allowed" evidence row.
 - **Keeper:** settle once both feeds have their rounds, then eliminate, then finalize. Every action is idempotent and the keeper picks up correctly after a restart.
 - **Hosting:** Railway or Fly with a volume, pm2 and a `/health` route. Fallback: the Mac with `caffeinate`.
 - **Done when** Season 0 is running unattended with all 4 vaults committing.
