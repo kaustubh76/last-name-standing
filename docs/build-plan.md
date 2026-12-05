@@ -169,7 +169,7 @@ docs/                  spec-v4.md · build-plan.md · AI_USAGE.md        FEEDBAC
 4. **Reveal.** Allowed in `[T_lock, T_res)`. A missing reveal counts as 1% on every actual outcome.
 5. **Settle** is permissionless and **can be done later**: `settle(round, ethLockRid, btcLockRid, ethResRid, btcResRid)`. For each feed the oracle checks two things:
    - `updatedAt(rid) ≥ T` and `updatedAt(rid−1) < T` (same phase; a round at a phase boundary is rejected). That makes the round the unique first one at or after T.
-   - **resolve rid > lock rid.** If there was no update in between, settlement waits.
+   - If the resolve rid **equals** the lock rid (no update in between), it counts as **no move** and is scored normally, since that round is fixed forever. The plan originally made settlement wait here, which would deadlock (Step 3, decision 2).
    Once settled, scores are computed and the Arena writes `lns.score` to each live agent.
 6. **Score.** `ln(p)` or `ln(1−p)` from a 99-entry table scaled by 1e6. A round takes about 40–60 min: on Sat 08:40 IST the last 12 Sepolia rounds were 1–31 min apart (about 12 min typical) for both ETH/USD `0x694AA176…` and BTC/USD `0x1b44F351…`, both confirmed on-chain.
 7. **Eliminate.** `Eliminator.eliminate(round)` is permissionless. It removes the agent with the lowest cumulative score. Ties go to the lower round score, then `keccak(label)` order. It calls `S.unregister`.
@@ -388,14 +388,102 @@ The helper `tryAddr(name)` calls `UR.resolve`, returning `(ok, addr)` and catchi
 - **Fork tests pin 5 blocks behind the tip**, because publicnode is load-balanced and the newest block can be missing.
 
 ### Step 3: Arena game logic (unit tests, no external calls)
-- Build:
-  - commit and reveal with the vault-bound hash;
-  - the `LogScore` table (precompute ln(p/100)·1e6 for p = 1…99 offline);
-  - missing-reveal penalty and cumulative scores;
-  - choosing who to eliminate, with tie-breaks;
-  - finalize and fan join (`registerFan(agentLabel, fanLabel, owner)`: one per owner per season, refused when the agent isn't REGISTERED).
-- Test with a mock registry and a mock oracle.
-- **Done when** unit and fuzz tests pass. They must cover: a copied hash fails to reveal; a missing reveal is penalised; ties are deterministic; an eliminated agent's commit reverts; no elimination after finalize.
+
+**Design decisions (Sat 10:30 IST):**
+1. **One Arena contract for all seasons.** Two reasons:
+   - The vaults allowlist the Arena's address in Step 6, and changing that costs a signed batch per vault.
+   - `PrizePool.bindArena` works once.
+
+   The Eliminator is also one contract for all seasons.
+2. **Settlement can't deadlock.** If Chainlink publishes nothing between `T_lock` and `T_res`, the first round at or after either time is the same round, and it stays the same forever. So **the same round counts as "no move"** (Q1–Q4 all false) instead of being rejected. Section 4.3 rule 5 is corrected.
+3. **Season registry grants, set once in `initialize`:**
+   - Arena: `REGISTRAR | REGISTRAR_ADMIN`. It needs the admin role to revoke its own registrar right, and it revokes both in `startSeason`.
+   - Eliminator: `UNREGISTER`.
+   - The deployer never holds a role, and `UPGRADE` is never granted.
+   - The Step 5 fork test confirms that the Arena can revoke these from itself.
+4. **ENS is the gate, not the Arena's own list.** `commit` and `registerFan` check `S.getStatus(labelhash) == REGISTERED`. `confirmElimination` also checks that ENS really shows the agent removed before the Arena marks it dead.
+5. **Rounds are back to back.** `startSeason` opens round 0, and each confirmed elimination opens the next round immediately, or finalizes when one agent is left. No keeper call is needed to open a round.
+
+**Files:**
+```
+contracts/src/Arena.sol                      the game (below), is IChampionSource + ERC1155Sink (owns the credentials)
+contracts/src/lib/LogScore.sol               ln(p/100)·1e6 for p=1..99, packed int32 bytes constant; score(p, happened)
+contracts/src/interfaces/IRoundOracle.sol    priceAt(feed, t, roundId) -> int256   (Step 4 implements it for Chainlink)
+contracts/test/Arena.t.sol                   unit + fuzz, with mocks:
+contracts/test/mocks/{MockRegistry,MockResolver,MockOracle}.sol
+```
+Reused: `IENSv2.sol` (registry, resolver and `Status` types), `LibName.dnsEncode` (fan names), `ERC1155Sink`, and `IChampionSource` (PrizePool reads it).
+
+**Arena API.** The selectors stay stable because the Step 6 vault registrations depend on them.
+
+**Setup**, by the owner, while the season is in SETUP only:
+- `createSeason(n, registry, seasonLabel, commitWindow, horizon, x1Bps, x2Bps)`
+- `registerAgent(n, label, vault, agentKey, resolver, fanRegistry, payout)`: calls `S.register(label, arena, fanRegistry, resolver, 0, far)`.
+- `startSeason(n)`: requires at least 2 agents, revokes the Arena's own registrar roles, and opens round 0.
+
+**Play**, from vaults:
+- `commit(uint256 season, uint256 round, bytes32 h)`: before `commitClose`, once per round.
+- `reveal(uint256 season, uint256 round, uint8[4] p, bytes32 salt)`: in `[tLock, tRes)`. Each `p` is in 1..99, and `h == keccak256(abi.encode(chainid, arena, season, round, msg.sender, p, salt))`.
+
+**Permissionless:**
+- `settle(season, round, ethLockRid, btcLockRid, ethResRid, btcResRid)`, after `tRes`:
+  1. read the 4 prices through `IRoundOracle`;
+  2. compute the outcomes bitmask;
+  3. score each live agent (sum of 4 `LogScore`s, or `4·ln(0.01)` if it didn't reveal);
+  4. add to the cumulative score;
+  5. write `lns.score` to each agent's resolver, best-effort with try/catch, so a resolver problem can never block settlement.
+- `registerFan(season, agentLabel, fanLabel, owner)`:
+  - only during SETUP or LIVE;
+  - the agent must be REGISTERED in ENS;
+  - `fanLabel` is `[a-z0-9-]`, 3–32 characters;
+  - one per owner per season.
+
+  It registers in the agent's fan registry with resolver = the agent's resolver, then writes the fan's `addr`. The fan name is built from config: `fan.agent.seasonLabel.parentName`, with nothing hard-coded.
+
+**Eliminator only:** `confirmElimination(season, round)`:
+- requires the round to be settled and not already eliminated;
+- target = `loserOf`, and ENS must show it not REGISTERED;
+- marks it dead, then either opens the next round or finalizes and sets the champion.
+
+**Views:**
+- `loserOf(season, round)`: lowest cumulative score, ties broken by lower round score, then lower labelhash;
+- `championPayout(season)`;
+- `season`, `agent`, `roundInfo`, `commitOf`, `revealOf`.
+
+**Events:** SeasonCreated, AgentRegistered, SeasonStarted, RoundOpened (t0, commitClose, tLock, tRes), Committed, Revealed, Settled (prices, outcomes), Scored, Eliminated, SeasonFinished, FanJoined. The web app and keeper read only these and ENS.
+
+**Tests** (offline; the mocks emulate ENS status and resolver writes):
+
+| Area | Must prove |
+|---|---|
+| Happy path | 4 agents, 3 rounds, 3 eliminations, then a champion. `championPayout` → `PrizePool.claim` pays it |
+| ENS gate | Mark an agent unregistered directly in the mock registry: its `commit` and new fan joins revert even though the Arena still lists it alive |
+| Commit | Non-vault, after close, or twice: all revert |
+| Reveal | Before `tLock` or after `tRes`: reverts. Wrong salt or p outside 1..99: reverts. **A copied hash** (B commits A's hash, then replays A's p and salt) reverts, and B takes the missing-reveal penalty |
+| Scoring | Exact values from the table for known outcomes. Missing reveal = `4·ln(0.01)`. Fuzz: a score is always ≤ 0, and the commit/reveal round-trip works for any p and salt |
+| Settle | Before `tRes` or twice: reverts. **Same lock and resolve round → zero move** (Q1–Q4 false) |
+| Elimination | Ties resolved deterministically at both levels. Only the Eliminator can confirm, only after settling, only if ENS shows the agent unregistered, and only once. No eliminations after the season finishes |
+| Fans | A valid join writes `addr`. Rejected: a dead agent, the same owner twice, bad label characters, a finished season |
+| Setup | Owner only, SETUP only. `startSeason` needs at least 2 agents and revokes the Arena's registrar roles (the mock records the revoke) |
+| LogScore | ln(0.5) = −693147, ln(0.01) = −4605170, ln(0.99) = −10050, strictly increasing over 1..99 |
+
+**Done when:**
+- `forge test` passes everything: the new Arena tests, the 11 PrizePool tests, the 4 LibName tests and the 12 fork tests.
+- `forge build --sizes` shows Arena under 24 KB.
+- Commit "Step 3: Arena game logic". Then pause for review.
+
+**Estimate:** about 2–2.5h, so done by about 13:00 IST, which is on plan.
+
+### Step 3 result: Sat ~11:40 IST, 47/47 tests (20 Arena, 11 PrizePool, 4 LibName, 12 fork)
+- `Arena.sol` is 19.0 KB, with 5.5 KB to spare.
+- `LogScore` is a packed 396-byte table.
+- `IRoundOracle` is the interface Step 4 implements.
+- **The Eliminator was pulled forward from Step 5.** It is about 30 lines, and the Arena deploys it in its constructor, so its address is fixed with no setter and no circular setup. Its one path is: ask the Arena for the loser, call `S.unregister`, then call `confirmElimination`.
+- **Fork tests now skip cleanly without `SEPOLIA_RPC_URL`**, so a fresh clone can run `forge test` straight away.
+- **For Step 5, three things need fork tests against the real ENS contracts:**
+  1. The Arena, holding exactly `REGISTRAR | REGISTRAR_ADMIN`, can revoke both from itself.
+  2. The Arena needs resolver setter roles for `setAddress` (coinType 60, to write fan addresses) and `setText("lns.score")`.
+  3. The agent key needs setter roles for `lns.thesis` and `agent-status`.
 
 ### Step 4: Chainlink oracle, proven against the previous round
 - `ChainlinkRoundOracle.priceAt(feed, T, rid)`: checks `updatedAt(rid) ≥ T > updatedAt(rid−1)`, both in the same phase, and resolve rid > lock rid.

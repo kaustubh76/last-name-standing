@@ -8,7 +8,8 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 
 - [x] **Step 1 live on Sepolia** (5 Dec 2026): PrizePool, Bloxchain Treasury + 4 agent vaults, REFEREE/COUNCIL roles, the 24h prize request
 - [x] **Step 2:** ENSv2 behaviour proven against the live Sepolia deployment (12 fork tests, below)
-- [ ] Step 3+: Arena, oracle, Eliminator, season tree, agents, web
+- [x] **Step 3:** Arena game logic + Eliminator (20 unit/fuzz tests; 47/47 overall)
+- [ ] Step 4+: Chainlink oracle, season tree on Sepolia, agent vaults, agents, web
 
 | What | Address / tx |
 |---|---|
@@ -41,7 +42,7 @@ official ENSv2 contracts (VerifiableFactory, UserRegistry, PermissionedResolver,
 
 ```sh
 cd contracts && set -a && . ../.env && set +a
-forge test                              # unit + fork (needs SEPOLIA_RPC_URL)
+forge test                              # unit + fork (fork suite skips without SEPOLIA_RPC_URL)
 forge test --match-path 'test/fork/*' -vv
 ```
 

@@ -56,6 +56,10 @@ contract EnsLayoutForkTest is Test, ERC1155Sink {
     uint256 ALPHA = LibName.labelhash("alpha");
 
     function setUp() public {
+        if (!vm.envExists("SEPOLIA_RPC_URL")) {
+            vm.skip(true, "SEPOLIA_RPC_URL not set: fork tests skipped (source ../.env to run them)");
+            return;
+        }
         uint256 forkBlock = vm.envOr("FORK_BLOCK", uint256(0));
         if (forkBlock == 0) {
             // Public RPCs are load-balanced: the newest block may be missing on some nodes
