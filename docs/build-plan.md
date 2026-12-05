@@ -150,7 +150,7 @@ docs/                  spec-v4.md · build-plan.md · AI_USAGE.md        FEEDBAC
 |---|---|---|
 | `lastname.eth` in ETHRegistry (name set by config; fallback `lnsleague.eth`) | Deployer, with set-subregistry / set-resolver revoked once the season is pointed | Ability to swap registry L |
 | Registry L | Deployer: **registrar only** (needed to add `s2`, `hof`) | Set-subregistry/resolver on existing entries, upgrade |
-| Season registry Sₙ | **Eliminator: `ROLE_UNREGISTER` only** | Registrar (the Arena gives it up at start), renew, upgrade, upgrade admin |
+| Season registry Sₙ | **Eliminator: `ROLE_UNREGISTER` only** | **Registrar and REGISTER_RESERVED, both of which can revive** (the Arena gives them up at start), renew, upgrade, upgrade admin |
 | `lastname.eth`, `sₙ`, `hof` | **No resolver** (spec v4, step 9: an ancestor's resolver would bring dead names back) | — |
 | Each agent's resolver | Arena: setter for `addr` + `lns.score`. Agent key: setter for `lns.thesis` + `agent-status` | Deployer (revoked after records are written); other agents' keys |
 | Each fan registry | Arena: registrar (fans join while the agent is alive) | Unregister (nobody can remove a single fan) |
@@ -378,6 +378,14 @@ The helper `tryAddr(name)` calls `UR.resolve`, returning `(ok, addr)` and catchi
 - **T1 fails**: it is the core claim.
 - **T5 or T6 fails**: add `LeagueOwner`, and adjust the role table in 4.2.
 - **T7 fails**: Hall of Fame stays on explicit records only.
+
+### Step 2 result: Sat 10:20 IST, 12/12 fork tests and 27/27 overall
+- **T1 holds:** the agent and every fan die under both `s1` and `hof`, and other agents are untouched.
+- **New finding:** on the current deployment, `renew` does **not** revive a name. It comes back RESERVED, with no owner, subregistry or resolver; spec v4's finding came from the older deployment. The revival path that remains is **re-registration with the old fan registry**, by `REGISTRAR` (when AVAILABLE) or `REGISTER_RESERVED` (when RESERVED). Section 4.2 now lists both as "nobody holds".
+- **T6 holds:** the parent owner can burn its own repoint rights on the `.eth` name and on L. **`LeagueOwner` stays cut.**
+- **T7 holds:** `linkToNode` works, so **Tier B #6 Hall of Fame = a link**, with no copied records.
+- **T10 holds:** registering into a dead agent's fan registry never resolves, so open fan join is safe.
+- **Fork tests pin 5 blocks behind the tip**, because publicnode is load-balanced and the newest block can be missing.
 
 ### Step 3: Arena game logic (unit tests, no external calls)
 - Build:

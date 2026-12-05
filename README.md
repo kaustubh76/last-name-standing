@@ -7,7 +7,8 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 ## Status
 
 - [x] **Step 1 live on Sepolia** (5 Dec 2026): PrizePool, Bloxchain Treasury + 4 agent vaults, REFEREE/COUNCIL roles, the 24h prize request
-- [ ] Step 2+: ENSv2 tree, Arena, Eliminator, agents, web
+- [x] **Step 2:** ENSv2 behaviour proven against the live Sepolia deployment (12 fork tests, below)
+- [ ] Step 3+: Arena, oracle, Eliminator, season tree, agents, web
 
 | What | Address / tx |
 |---|---|
@@ -17,6 +18,32 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 | Treasury roles (REFEREE request-only; COUNCIL approve/cancel; no signed rights) | [tx](https://sepolia.etherscan.io/tx/0x2fafd373490c2636cb74ec319781084b49c2736e8dce4d335eab8f5748ff6501) |
 | Prize request, txId 3: 0.05 ETH → PrizePool, unlocks 2026-12-06 03:56 UTC | [tx](https://sepolia.etherscan.io/tx/0x1f7646fa2304bfa05efba946f536f4f0b2976fe8f368ef632ab4301b96760f0e) |
 | Mismatched request, txId 4: 0.05 ETH → 0x…dEaD (to be cancelled) | [tx](https://sepolia.etherscan.io/tx/0x95f10101a5dcf4fa4d0d795f6f525345e602eb51ac373c1c23e4490d3a57f69a) |
+
+## ENS evidence: what the league relies on, proven on live Sepolia
+
+[`contracts/test/fork/EnsLayout.t.sol`](contracts/test/fork/EnsLayout.t.sol) forks Sepolia and builds the league's real layout with the
+official ENSv2 contracts (VerifiableFactory, UserRegistry, PermissionedResolver, Universal Resolver):
+`<parent>.eth` (no resolver) → `s1` and `hof` → one season registry → `alpha` (own resolver + fan registry) → `fan.alpha`.
+
+| Claim | Test | Result |
+|---|---|---|
+| Removing an agent kills it **and every fan**, under every path to the registry (`s1` and `hof`) | `test_Elimination_KillsAgentAndFans_UnderBothPaths` | `ResolverNotFound` for all four names; other agents untouched |
+| `renew` can't bring a removed agent back | `test_Renew_DoesNotRevive_OnCurrentDeployment` | Comes back RESERVED with no owner, subregistry or resolver. **The older deployment that spec v4 tested behaved differently** |
+| Re-registering with the old fan registry *does* revive the fans | `test_ReRegister_WithOldFanRegistry_RevivesFans`, `test_ReRegister_AfterRenew_NeedsRegisterReserved` | So after setup nobody holds `REGISTRAR` or `REGISTER_RESERVED` on the season registry |
+| A resolver on an ancestor would answer for dead names | `test_AncestorResolver_ResurrectsDeadNames` | So `<parent>.eth`, `s1` and `hof` have **no resolver** |
+| `.eth` itself has no resolver to fall back to | `test_Live_NoAncestorResolverOnEth` | Checks the live root registry |
+| Record rights are scoped per key, not per name | `test_SetterRole_ScopedByKeyNotName` | A key granted `lns.thesis` can write any name in that resolver, so **each agent gets its own resolver** |
+| After setup only the Eliminator can remove, and nobody can register, renew, grant or upgrade | `test_SeasonRegistry_OnlyEliminatorRemains` | All refused; the Eliminator's `unregister` works |
+| The parent owner can permanently give up repointing | `test_ParentOwner_BurnsRepointRights` | Self-revoke works on the `.eth` name and registry L (no extra owner contract needed) |
+| Any role change is visible | `test_RoleChange_EmitsTokenRegenerated` | `TokenRegenerated(old, new)` and a new token id |
+| Resolver links work (Hall of Fame) | `test_LinkToNode_Works` | `alpha.hof` → `alpha.s1` resolves, and dies with it |
+| Keeping fan sign-up open is safe | `test_FanJoin_IntoDeadAgent_StaysDead` | A fan registered under a dead agent never resolves |
+
+```sh
+cd contracts && set -a && . ../.env && set +a
+forge test                              # unit + fork (needs SEPOLIA_RPC_URL)
+forge test --match-path 'test/fork/*' -vv
+```
 
 ## Step 1: Treasury and the 24h prize request
 
