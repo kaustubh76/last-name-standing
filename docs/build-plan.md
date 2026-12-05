@@ -1,0 +1,542 @@
+# LNS (Last Name Standing): build plan for one builder with 46 hours
+
+**Tracks:** ENS ("Best Integration of AI Agents with ENSv2", $5k: 2k/1.5k/1k/500) and ParticleCS ("Best Governed Agentic App with Bloxchain", $1.75k: 1k/500/250)
+**Deadline:** Sun 6 Dec, 12:00 EST = **22:30 IST**. We submit by 22:00 IST.
+**Now:** Sat 5 Dec, 00:15 IST.
+**Team:** solo. **Oracle:** Chainlink, with each price proven against the round before it. **Funds:** at least 1 Sepolia ETH, plus some mainnet ETH.
+
+---
+
+## Context
+
+Spec v4 (`~/Desktop/LNS/Last Name Standing - Ideation Spec v4.md`) is a strong concept, but it was written without three things:
+- the deadline, which is 46 hours away;
+- the current ENSv2 deployment;
+- Pyth's new paid-key requirement.
+
+This plan does three jobs:
+1. It corrects the spec against verified facts.
+2. It sharpens the product so it scores higher on both tracks.
+3. It splits the build into 12 steps you can run one at a time. Each step has a "done when" test and a fallback if it runs late.
+
+Nothing gets built until you approve this.
+
+---
+
+## 1. What the research changed in spec v4
+
+| # | The spec says | Verified fact (Dec 4) | What this plan does |
+|---|---|---|---|
+| 1 | "The Sepolia deployment is older than the source" | **Backwards.** The `main` branch is stale (July). The deployed code is on branch `deploy/mainnet-v2-20261002`. Official addresses come from docs.ens.domains/learn/deployments#sepolia-ensv2 | Build interfaces from the deploy branch and pin the docs addresses. **Re-prove Section 3 against these addresses**: the throwaway test may have used old ones |
+| 2 | Resolver aliasing is missing | It was renamed: `linkToNode` / `linkToRecord`, gated by `ROLE_LINK` | Hall of Fame can use links (Tier B) if the step-2 fork test confirms them |
+| 3 | Pyth, 30-second window | Hermes returns **401 without a paid key** (from about $500/month) and keeps only about 3 hours of history | **Chainlink, proven against the previous round** (see 4.3). No key. Nobody can choose the price, and anyone can settle a round later and get the same answer |
+| 4 | "Any price in the window is accepted" | Even with a key, that lets whoever settles cherry-pick a price | The Chainlink design prevents cherry-picking by construction |
+| 5 | Season 0 ends 24h before judging to provide the 24h-old request | Unworkable: Season 0 can't finish in time | **PrizePool decoupling.** The Treasury's 24h-delayed request funds a `PrizePool` contract *now*. The pool pays whichever champion wins later |
+| 6 | Commit = `hash(p1…p4, salt)` | Another agent can copy that hash, then reveal the same forecasts once the original reveals | The hash binds chainId, arena, season, round, **vault**, the forecasts and the salt |
+| 7 | ENSIP-28 and ENSIP-31 are text records | They are **data records** (ENSIP-24). ENSIP-28 has a fixed EIP-712 `Consent` shape. ENSIP-31 uses ERC-7930 encoding | Write them with `setData`, in the exact formats (Section 4.4) |
+| 8 | ENS app / CLI "to verify" | sepolia.app.ens.domains and sepolia.explorer.ens.domains resolve ENSv2. `ensdomains/ens-cli` supports ENSv2. **The Explorer rejects registries built from older `UserRegistryImpl`** | Use UserRegistryImpl `0x0822d199…` (from the docs) and check it on-chain in step 2 |
+| 9 | Mainnet name is only a "mirror" | **ENSv2 is live on mainnet.** The prize gives mainnet bonus points | Tier B #1: a real mainnet ENSv2 name with the champion's subname |
+| 10 | `FEEDBACK.md` is Uniswap's rule | A copy of the ParticleCS prize page asks for a **root `FEEDBACK.md`** *and* the form (forms.gle/DKkTisEkeEeh7nay7) | Do both. It's cheap |
+| 11 | Two videos | ETHGlobal allows **one** video of 2–4 min, at least 720p, **no AI voiceover, no speed-up** | One 4-minute video that covers both tracks' must-show items |
+| 12 | (not covered) | ETHGlobal requires disclosure of AI tool use **plus the spec and prompt files** | Add `docs/` with spec v4, this plan and `AI_USAGE.md` |
+| 13 | Bloxchain "to verify" | Confirmed in source: an agent EOA with `SIGN_META_REQUEST_AND_APPROVE` on the handler and target selectors signs; the broadcaster (`EXECUTE_META_…`) submits; the target selector must be registered and its targets allowlisted; nonces run in sequence. SDK 2.0.2 and contracts 2.0.0 shipped Dec 2, and the **docs still describe 1.x** | Read the source rather than the docs. Have the Platform UI as a fallback |
+| 14 | Mint ≈ 76.7M gas | Confirmed (100M gas limit). BasicFactory is `0xd0b7fb73…` | Mint all 5 accounts in **Step 1** to learn the real cost early |
+
+---
+
+## 2. Product analysis
+
+### 2.1 What the product is
+**A revocable listing credential for agent platforms.** A platform issues a listed agent a name under its own namespace, and the name lives only while the agent performs. When it stops, a contract (not a person) removes the name. The agent, its fans' names, and every app that looks the name up lose it in one transaction. The agent's own identity (its own .eth) is untouched.
+
+The league is the testing ground: 4 forecasting agents, eliminated by log score, with Chainlink settlement.
+
+### 2.2 What a judge must believe after 4 minutes
+1. **A contract killed it, not a person.** A live role read shows the Eliminator is the only root-role holder on the season registry. Nobody holds renew, registrar or upgrade rights.
+2. **It died everywhere, in tools we didn't build:** ENS's own app, the ENS Explorer, a Universal Resolver read on Etherscan, and `ens-cli`. The agent's own identity still resolves.
+3. **The judge's own name died with it.** Judges join as fans with no Sepolia ETH needed, under the agent they pick. That is the WOW, and spec v4 blocked it: registration closed at season start and cost gas.
+4. **The agent could only ever forecast.** Its Bloxchain vault lets its key sign only `commit` and `reveal` on the Arena. Everything else is rejected on-chain.
+5. **The money waited.** The prize went through a 24h review that the council could cancel, and it paid out to the champion's ENSIP-31 address.
+
+### 2.3 Where points are won or lost (ETHGlobal criteria, equally weighted)
+
+| Criterion | Spec | Lever in this plan |
+|---|---|---|
+| Technicality | 7–7.5 | Fork tests that re-prove the cascade on the current deployment; prices proven against the previous round; vault-bound commits |
+| Originality | 6.5 | Pruning was the sponsor's own hint. Ours stands out through **fans dying with the agent**, proof in outside tools, and **the ENSv1 contrast**. In v1, a removed parent leaves its subnames resolving (zombies); in v2 the whole subtree dies (Tier B #2) |
+| Practicality | 5–5.5 | Frame it as a credential **kit** for platforms (marketplaces, x402 directories, ERC-8004 registries), with the league as proof. The README gives a "drop-in for your platform" section. The fleet is read from ENS, nothing is hard-coded (a prize rule) |
+| Usability | 7 | One page per question: Live / Proof / Agent. One-click fan join without gas. Copy-paste `cast` and `ens` commands so anyone can verify |
+| WOW | 7.5 | The judge's own name dies, shown in ENS's app |
+
+**Honest expectation:** finishing Tier A cleanly gives a realistic ENS placing (2nd–4th) and a good ParticleCS chance. About 10 public repos target that prize; all are generic treasuries or policies, and none is a governed fleet. An ETHGlobal finalist spot is unlikely for a solo 46-hour build, so we don't optimise for it.
+
+### 2.4 Prize-text coverage
+- **ENS suggestions:**
+  - fleet as a subtree, pruned by a loop ✅ core
+  - EAC delegation of record rights to agents ✅ core
+  - ENSIP-26 endpoints ✅
+  - ENSIP-28 consent ✅
+  - ENSIP-31 payment ✅
+  - ENSIP-25 agent registry: Tier B #3
+  - names resolve ✅; mainnet: Tier B #1
+  - no hard-coded values ✅
+  - live demo link ✅
+- **ParticleCS:**
+  - official addresses and latest SDK ✅
+  - at least 1 governed account ✅ (5 accounts)
+  - "coordinated account fleets" ✅ and "review-before-settle" ✅
+  - repo with setup, architecture and tx links ✅
+  - allowed and rejected actions shown on-chain ✅
+  - `FEEDBACK.md` + form ✅
+
+---
+
+## 3. Scope tiers
+
+**Tier A: must ship, and is enough to submit to both tracks**
+- Contracts:
+  - Treasury + PrizePool with a 24h request;
+  - ENSv2 tree: season registry, one resolver and one fan registry per agent;
+  - Arena;
+  - Eliminator;
+  - Chainlink oracle;
+  - role burns (who holds what after setup).
+- Agents and runner:
+  - 4 vaults with meta-transaction commit and reveal;
+  - 4 agents: `vol`, `mom`, `half`, `llm`;
+  - keeper and runner;
+  - Season 0 (overnight) and Season 1 (live).
+- Web app: Live / Proof / Agent pages, and fan join without gas.
+- Submission: one video, README, `FEEDBACK.md` + form, AI disclosure.
+
+**Tier B: only after Tier A is live, in order of return on time**
+1. Mainnet ENSv2 name + champion subname with records linking to the Sepolia evidence (about 1h, bonus points)
+2. ENSv1 zombie fork test + a panel on the Proof page (about 45 min)
+3. ENSIP-25: register agents in ERC-8004 on Sepolia + `agent-registration[…][id]` (about 1h; Sepolia address still to verify)
+4. Rolling seasons: the runner deploys Season N+1 after each finalize, so a judge always lands on a live round (about 1.5h, because the deploy script is built to take a season number from the start)
+5. Luck simulation: survival rate of `vol` vs `half` over 1,000 simulated seasons of Binance hourly data, with a chart in the README (about 1.5h)
+6. `hof` Hall of Fame via a shared registry plus explicit records, or `linkToNode` (about 1h)
+
+**Tier C: cut unless the deadline moves.** Out:
+- a `LeagueOwner` contract (role burns replace it unless step 2 proves they can't work);
+- the Treasury holding resolver admin;
+- evolutionary spawning (`lns.genome`);
+- entry fees;
+- an obituary feed;
+- A2A agent cards beyond a static JSON.
+
+---
+
+## 4. Architecture
+
+### 4.1 Pieces
+```
+contracts/ (Foundry)   PrizePool · Arena · Eliminator · ChainlinkRoundOracle (lib) · LogScore (lib)
+                       interfaces/ens/* from contracts-v2 @ deploy/mainnet-v2-20261002
+                       script/DeploySeason.s.sol(seasonN)   test/fork/*.t.sol (Sepolia fork)
+runner/ (TS, viem, @bloxchain/sdk 2.0.2)
+                       bloxchain/ mint + configure Treasury & vaults, create/cancel/approve requests
+                       keeper     settle → eliminate → finalize → (Tier B) next season
+                       agents/    half · mom · vol · llm  (signer per agent, salts persisted to disk BEFORE commit)
+                       ens/       discover the fleet from the season registry + records (no hard-coded list)
+web/ (Next.js on Vercel, viem + @ensdomains/ensjs ≥5.4)
+                       /  live   /proof   /agent/[label]   /api/fan (relayer pays gas, rate-limited)
+docs/                  spec-v4.md · build-plan.md · AI_USAGE.md        FEEDBACK.md · README.md (root)
+```
+
+### 4.2 Who holds what after setup (the judge reads this on /proof)
+
+| Contract | Holds | Nobody holds |
+|---|---|---|
+| `lastname.eth` in ETHRegistry (name set by config; fallback `lnsleague.eth`) | Deployer, with set-subregistry / set-resolver revoked once the season is pointed | Ability to swap registry L |
+| Registry L | Deployer: **registrar only** (needed to add `s2`, `hof`) | Set-subregistry/resolver on existing entries, upgrade |
+| Season registry Sₙ | **Eliminator: `ROLE_UNREGISTER` only** | Registrar (the Arena gives it up at start), renew, upgrade, upgrade admin |
+| `lastname.eth`, `sₙ`, `hof` | **No resolver** (spec v4, step 9: an ancestor's resolver would bring dead names back) | — |
+| Each agent's resolver | Arena: setter for `addr` + `lns.score`. Agent key: setter for `lns.thesis` + `agent-status` | Deployer (revoked after records are written); other agents' keys |
+| Each fan registry | Arena: registrar (fans join while the agent is alive) | Unregister (nobody can remove a single fan) |
+| Credential token | Arena (ERC1155 receiver), registered with **roleBitmap 0**, far-future expiry | Transfer |
+
+**Why the Arena may keep registrar on fan registries** (unlike spec v4, which closed them at season start): registering into a dead agent's fan registry can't revive anything, because the agent's own entry is gone. The Arena also refuses joins when `getStatus(agent) != REGISTERED`. That keeps fan join open during the live season, which the judge moment needs.
+
+### 4.3 Game rules (changes from spec v4 in bold)
+
+1. **Round schedule.** `commitClose = t0 + 5m`, then `T_lock = commitClose`, then `T_res = T_lock + 30m` (configurable per season).
+2. **Questions:**
+   - Q1: ETH up?
+   - Q2: BTC up?
+   - Q3a/b: does ETH move more than X1 / X2 (fixed for the season, e.g. 0.25% and 0.75%)?
+3. **Commit.** `commit(round, h)` must come from a registered vault whose credential has `getStatus == REGISTERED`. The hash is **h = keccak256(abi.encode(chainid, arena, season, round, vault, p[4], salt))**.
+4. **Reveal.** Allowed in `[T_lock, T_res)`. A missing reveal counts as 1% on every actual outcome.
+5. **Settle** is permissionless and **can be done later**: `settle(round, ethLockRid, btcLockRid, ethResRid, btcResRid)`. For each feed the oracle checks two things:
+   - `updatedAt(rid) ≥ T` and `updatedAt(rid−1) < T` (same phase; a round at a phase boundary is rejected). That makes the round the unique first one at or after T.
+   - **resolve rid > lock rid.** If there was no update in between, settlement waits.
+   Once settled, scores are computed and the Arena writes `lns.score` to each live agent.
+6. **Score.** `ln(p)` or `ln(1−p)` from a 99-entry table scaled by 1e6. A round takes about 40–60 min: on Sat 08:40 IST the last 12 Sepolia rounds were 1–31 min apart (about 12 min typical) for both ETH/USD `0x694AA176…` and BTC/USD `0x1b44F351…`, both confirmed on-chain.
+7. **Eliminate.** `Eliminator.eliminate(round)` is permissionless. It removes the agent with the lowest cumulative score. Ties go to the lower round score, then `keccak(label)` order. It calls `S.unregister`.
+8. **Finalize** when one agent is left. `PrizePool.claim(season)` pays the champion's payout address, the same one encoded in its ENSIP-31 record.
+9. **Theses** are written by the agent key only after commit closes.
+
+### 4.4 Records on each credential
+| Key | Kind | Writer |
+|---|---|---|
+| `addr` = agent vault | address record | deployer at setup (via resolver `initialize` calls) |
+| `agent-context`, `agent-endpoint[web]` (agent page), optional `agent-endpoint[a2a]` (static agent card) | ENSIP-26 text | deployer at setup |
+| `accounts[11155111]` = agent key (packed 32-byte word); `accounts[11155111][<key>]` = `abi.encode(expiresAt, sig)` | ENSIP-28 **data**. EIP-712 domain `{name:"ENS Name Owned Accounts",version:"1",chainId}`, type `Consent{node,accountChainId,account,expiresAt}` | deployer writes; agent key signs |
+| `payment-preference` = ERC-7930(Sepolia, payout address) | ENSIP-31 **data** | deployer |
+| `lns.identity` = agent's own Sepolia .eth | text | deployer |
+| `lns.score` | text | Arena, each round |
+| `lns.thesis`, `agent-status` | text | agent key (via `grantSetterRoles`) |
+
+---
+
+## 5. Build sequence
+
+Do the steps in order. Each one ends with a check before the next starts.
+
+### Step 1: Treasury, PrizePool and the 24h request (critical path; hard deadline Sat 16:00 IST)
+
+**Goal:** by about 11:00 IST Sat, two 24h-delayed Treasury requests exist on Sepolia, and the governed accounts are minted. Request (a) becomes approvable about 11:00 IST Sun, 11.5h before the deadline.
+
+**Facts checked for this step (Sat 08:40 IST):**
+- **Gas.** Sepolia gas is about 0.0005 gwei and the block gas limit is 200M. Five 76.7M-gas mints cost about 0.0002 ETH, so gas is no longer a risk.
+- **Version.** Bloxchain source is pinned to tag `sdk-v2.0.2` (contracts 2.0.0). `R` below = github.com/PracticalParticle/Bloxchain-Protocol/blob/sdk-v2.0.2.
+- **Minting.** `BasicFactory.cloneBlox(owner, broadcaster, recovery, timeLockSec)` emits `BloxCloned(original, clone, initialOwner)`. `msg.sender` must equal the owner. The time-lock must be between 1 and 90 days.
+  - SDK: `new BasicFactory(pub, wallet, factory, chain, basicFactorySendGasLimit(resolveOfficialNetwork(official, 11155111)))`, then `.cloneBlox(...)`, then `.cloneAddressFromReceipt`.
+- **Native transfer request.** `executeWithTimeLock(target, value, 0xd8cb519d /*NATIVE_TRANSFER_SELECTOR*/, "0x", gasLimit, keccak256("NATIVE_TRANSFER"))`. The txId comes from `txIdFromReceipt`. The release time comes from `getTransaction(txId, readAs)`, which only a role holder can read.
+  - **Gotcha:** the SDK docstring says `0x00000000` for ETH. That is stale and reverts.
+- **Approve and cancel.** `approveTimeLockExecution(txId)` reverts early with `BeforeReleaseTime`, and with `NoPermission` for anyone without the role. `cancelTimeLockExecution(txId)` works during the lock.
+- **Role config.** The owner can't change roles with a normal transaction. It must sign a `roleConfigBatchRequestAndApprove` meta-transaction, and **the broadcaster submits it**. Reference pattern: `R/scripts/sanity-sdk/runtime-rbac/base-test.ts:369-460`.
+- **No allowlist needed** for a native payout: `NATIVE_TRANSFER_SELECTOR` is pre-registered, and payees are not whitelisted (adding one reverts).
+- **No role can send native ETH by default**, so the grants below are required.
+- **Security rule.** Never grant `SIGN_META_APPROVE` or `SIGN_META_CANCEL` to anyone. The signed approve path skips the release time, so that grant would bypass the 24h review.
+
+**Files** (fresh repo at `~/Desktop/LNS/lns`):
+```
+.gitignore  README.md (stub)  docs/spec-v4.md  docs/build-plan.md  .env (gitignored)  .env.example
+deployments/sepolia.json            committed record: every address, txId, releaseTime, tx hash
+contracts/  (forge init --no-git; delete Counter examples; solc 0.8.28)
+  src/PrizePool.sol                 ~40 lines (below)
+  src/interfaces/IChampionSource.sol  championPayout(uint256 season) → address  (the Arena implements it in Step 3)
+  test/PrizePool.t.sol              unit tests
+  script/DeployPrizePool.s.sol      deploy; verify on Sourcify (no API key needed)
+runner/  (package.json type=module; tsx; viem; @bloxchain/sdk@2.0.2; @bloxchain/contracts@2.0.0; dotenv)
+  src/env.ts                        load .env, one viem wallet client per role, Sepolia public client
+  src/deployments.ts                read/merge/write deployments/sepolia.json (every script idempotent)
+  scripts/01-keys.ts                create any missing role keys in .env (never overwrites), print addresses
+  scripts/02-fund.ts                deployer → small gas amounts for broadcaster/referee/council; 0.06 ETH to the Treasury after minting
+  scripts/03-mint.ts                cloneBlox ×5 (treasury, vault-vol, vault-mom, vault-half, vault-llm); skip any already recorded
+  scripts/04-treasury-roles.ts      one signed RBAC batch (below); `flowReadiness()` check before sending
+  scripts/05-request.ts             `create prize` | `create mismatch` | `approve <id>` | `cancel <id>`
+  scripts/status.ts                 roles, pending requests and release times; simulated early approve and stranger request (should revert)
+```
+
+**Keys** (`.env`, each one generated once):
+- `DEPLOYER` = owner of all 5 accounts, and deploys PrizePool. This is the only key you fund.
+- `RECOVERY`
+- `BROADCASTER`: relays every signed config batch. Later it also relays agent meta-transactions and fan joins.
+- `REFEREE`
+- `COUNCIL1`, `COUNCIL2`
+- `AGENT_VOL`, `AGENT_MOM`, `AGENT_HALF`, `AGENT_LLM`: generated now, used in Step 6.
+- `SEPOLIA_RPC_URL` defaults to publicnode; you can override it.
+
+**`PrizePool.sol`:**
+- `deployer` and `prize` (0.05 ETH) are immutable. `arena` is set once.
+- `receive()` emits `Funded`.
+- `bindArena(a)`: deployer only, once, non-zero address.
+- `claim(season)`: requires an arena; season not already paid; `to = IChampionSource(arena).championPayout(season)` is non-zero. It marks the season paid, sends `min(balance, prize)` to `to`, and emits `Claimed`.
+- Tests: funding; bind once; a stranger can't bind; claim before bind reverts; claim pays the champion; a double claim reverts; a zero champion reverts; a reverting payee reverts.
+
+**Treasury role batch** (`04-treasury-roles.ts`), in order: CREATE, then ADD_WALLET, then ADD_FUNCTION. `roleHash = keccak256(name)`. Bitmap values: request = 1, approve = 2, cancel = 4.
+
+| Role (max wallets) | Wallets | functionSelector | bitmap | handlerForSelectors |
+|---|---|---|---|---|
+| `REFEREE` (1) | REFEREE | `0xd8cb519d` native | 1 | `[0xd8cb519d]` |
+| | | `EXECUTE_WITH_TIMELOCK_SELECTOR` | 1 | `[self]` |
+| `COUNCIL` (2) | COUNCIL1, COUNCIL2 | `0xd8cb519d` native | 6 | `[0xd8cb519d]` |
+| | | `APPROVE_TIMELOCK_EXECUTION_SELECTOR` | 2 | `[self]` |
+| | | `CANCEL_TIMELOCK_EXECUTION_SELECTOR` | 4 | `[self]` |
+
+- Signing: build with `roleConfigBatchExecutionParams`, sign as DEPLOYER via `MetaTransactionSigner.createSignedMetaTransactionForNew`, and submit as BROADCASTER via `RuntimeRBAC.roleConfigBatchRequestAndApprove`.
+
+**Progress (Sat 09:16 IST):**
+- ✅ Code is built. PrizePool passes 11/11 tests and the runner typechecks.
+- ✅ The full flow passed on a Sepolia fork: mint ×5 (16.2M gas each), fund, role batch, prize and mismatch requests, status, cancel, a 24h jump, then approve. PrizePool received exactly 0.05 ETH.
+- ✅ Keys are generated. DEPLOYER `0xe7A9…C850` holds **0.15 Sepolia ETH**, nonce 0; gas is about 0.0005 gwei.
+
+**Live run on Sepolia**, from `~/Desktop/LNS/lns`, with the RPC from `.env` (publicnode). Stop at the first failure, and never re-run a step that already recorded its output.
+1. Deploy PrizePool from `contracts/`, Sourcify-verified: `forge script script/DeployPrizePool.s.sol --rpc-url $SEPOLIA_RPC_URL --broadcast --private-key $DEPLOYER_PK --verify --verifier sourcify`. If Sourcify verification alone fails, continue and verify later; the deploy is what counts.
+2. `npm run prizepool:record`: writes `deployments/sepolia.json`.
+3. `npm run mint`: 5 accounts. It is idempotent and saves after each mint, so a re-run resumes.
+4. `npm run fund`: gas for helpers, plus 0.06 ETH to the Treasury.
+5. `npm run treasury:roles`: one signed batch, with the inner result checked.
+6. `npm run request -- create prize`, then `npm run request -- create mismatch`.
+7. `npm run status`. The expected output is in "Done when" below.
+8. Report the Etherscan links and the release time of `prize`, about 09:25 IST Sun. Commit only if you ask. Then stop before Step 2.
+
+**If something fails:**
+- An RPC or nonce error: re-run the same script, since all of them are idempotent.
+- `NoPermission` or a handler mismatch on the role batch: inspect with `status`, and do not retry blind.
+- If the request can't be created by 12:00 IST, fall back to the Platform UI.
+
+**Done when:**
+- `deployments/sepolia.json` holds the PrizePool, the Treasury, 4 vaults, and both requests with `releaseTime ≈ request time + 86400`.
+- `status` shows the REFEREE and COUNCIL wallets.
+- A simulated `approve(prize)` as COUNCIL1 reverts `BeforeReleaseTime`.
+- A simulated `executeWithTimeLock` as AGENT_VOL reverts `NoPermission`. That is a free preview of the video's rejected actions.
+- You import the Treasury at bloxchain.app (Accounts → Import, Sepolia, address). It shows both roles and 2 "Blocked" pending requests.
+- **Then pause for your review before Step 2.**
+
+**Fallbacks:**
+- If the signed RBAC batch still fails at 12:00 IST, configure the same roles in the Bloxchain Platform UI and keep the SDK for minting, requests and vaults.
+- If the request isn't created by 16:00 IST, stop everything else until it is.
+
+### Step 1 result: live Sat 09:45 IST
+- Prize request txId 3 unlocks **Sun 03:56 UTC (09:26 IST)**.
+- Addresses are in the README and `deployments/sepolia.json`.
+- Sepolia gotchas are saved to memory:
+  - forge underestimates gas about 5x on Sepolia;
+  - publicnode caps call gas at 50M;
+  - Bloxchain inner failures don't revert the outer transaction, so writes use explicit `BLOX_GAS`.
+- **Commit first** (it's now ready):
+  1. Turn the vendored `contracts/lib/forge-std` (1.3 MB, no git) into a submodule (`forge install foundry-rs/forge-std`). If that fails, commit it vendored.
+  2. Refresh `docs/build-plan.md` from this plan.
+  3. `git add -A`. `.env` is ignored and has been checked. The broadcast files, including the failed out-of-gas deploy, stay as an honest record.
+  4. Commit "Step 1: PrizePool + Bloxchain Treasury, 4 vaults, 24h prize request (live on Sepolia)" with the Co-Authored-By line. Don't push: there's no remote yet.
+
+### Step 2: ENSv2 fork tests on the current deployment (the evidence everything else rests on)
+
+**Verified Sat 09:50 IST:**
+- **Addresses.** All the docs addresses have code. `RootRegistry.getSubregistry("eth")` = ETHRegistry.
+- **No ancestor resolver.** `RootRegistry.getResolver("eth")` = **0**, and the Universal Resolver reverts `ResolverNotFound` for a name that doesn't exist.
+  - This matters because the Universal Resolver **falls back to the nearest ancestor's resolver if it supports extended resolution**, which PermissionedResolver does. So dead names fail outright only because no ancestor has a resolver.
+- **Exact interfaces** (branch `deploy/mainnet-v2-20261002`). Anywhere a name is identified by `anyId`, its labelhash is accepted.
+  - Registry:
+    - `register(string label, address owner, IRegistry registry, address resolver, uint256 roleBitmap, uint64 expiry) returns (uint256 tokenId)`
+    - `unregister(anyId)`, `renew(anyId, uint64)`
+    - `getSubregistry(string)`, `getResolver(string)`: both return 0 once the name has expired
+    - `getStatus(anyId)`, `getState(anyId)`, `getOwner(anyId)`
+    - EAC: `grantRoles` / `revokeRoles(anyId, bitmap, acct)`, `grant` / `revokeRootRoles(bitmap, acct)`, `hasRoles`, `hasRootRoles`, `roles(anyId, acct)`
+  - `UserRegistry.initialize(Grant[] {account, roleBitmap})`.
+  - **The token ID is not the raw labelhash.** Its low 32 bits hold a version number. Use `getOwner(labelhash)` or `getTokenId`.
+  - **`_mint` checks that the owner accepts ERC1155 tokens.** Contract owners need `onERC1155Received`.
+  - **Granting or revoking roles on a name re-mints the token** (`TokenRegenerated`). Admin roles can only be set at registration.
+  - Resolver:
+    - `initialize(Grant[], bytes[] calls)`
+    - **`setAddress(bytes name, uint256 coinType, bytes addr)`**, `setText(bytes name, string key, string value)`, `setData(bytes name, string key, bytes value)`. These take DNS-encoded names, not nodes.
+    - `grantSetterRoles(bytes setter, address)`, with `setter = abi.encodeCall(setText, ("", key, ""))`. **It is scoped by key across every name in that resolver.**
+    - `linkToNode(bytes sourceName, bytes32 targetNode)` needs root `ROLE_LINK`.
+    - **No direct reads:** all reads go through `resolve(name, data)`.
+  - `VerifiableFactory.deployProxy(impl, uint256 salt, bytes initData) returns (address)`.
+  - `UniversalResolver.resolve(bytes name, bytes data) returns (bytes result, address resolver)`.
+  - ETHRegistrar holds root `REGISTRAR|RENEW` (`0x10001`) on ETHRegistry, so a fork test can `vm.prank(ETHRegistrar)` → `ETHRegistry.register(...)`. The real registration in Step 5 uses commit (wait 60s), then register, paying MockUSDC `0x240b…14aa`. The registrar gives the owner `SET_SUBREGISTRY(+ADMIN) | SET_RESOLVER(+ADMIN) | CAN_TRANSFER_ADMIN`.
+- **UserRegistry implementation.** Both `0x0822…` (in the docs) and `0x9bd8…` (on the branch) have code. Use the docs one, since the Explorer rejects older implementations.
+
+**Files.** The interfaces are handwritten and minimal, with signatures copied verbatim. We avoid depending on all of contracts-v2 and its submodules.
+```
+contracts/src/ens/IENSv2.sol        IPermissionedRegistry (subset), IUserRegistry.initialize, Grant, Status, State,
+                                    IPermissionedResolver (subset), IVerifiableFactory, IUniversalResolver, errors/events
+contracts/src/ens/EnsRoles.sol      registry + resolver role bits (+ADMIN = <<128)
+contracts/src/ens/EnsSepolia.sol    pinned addresses (docs list) — shared by tests and Step 5 scripts
+contracts/src/ens/LibName.sol       dnsEncode(string), namehash(string), labelhash(string)
+contracts/src/utils/ERC1155Sink.sol minimal onERC1155Received/BatchReceived (+ERC165) — reused by Arena later
+contracts/test/fork/EnsLayout.t.sol the fork tests below; setUp forks "sepolia" at a pinned block (FORK_BLOCK env, else latest)
+```
+
+**Fixture** (`setUp`, mirrors the real layout):
+1. Deploy registry L and season registry S (UserRegistry proxies through VerifiableFactory, with the test contract as root admin).
+2. Register `lnsfork<block>.eth` with `vm.prank(ETHRegistrar)`: owner = test, subregistry = L, **no resolver**.
+3. In L, register `s1` → S and `hof` → S. Both have no resolver and roleBitmap 0.
+4. Agents `alpha` and `bravo` each get their own PermissionedResolver, whose `initialize` calls write `addr` (vault) and `lns.identity`, and their own fan registry. Register each in S with subregistry = fan registry and resolver = its own resolver.
+5. Add `fan` under alpha (resolver = alpha's resolver, addr = fan EOA).
+
+The helper `tryAddr(name)` calls `UR.resolve`, returning `(ok, addr)` and catching `ResolverNotFound`.
+
+**Tests.** Each is named for the claim it proves.
+
+| # | Test | Asserts |
+|---|---|---|
+| T1 | `test_Elimination_KillsAgentAndFans_UnderBothPaths` | Before: alpha and fan resolve under `s1`. After `S.unregister(alpha)`, `alpha.s1`, `fan.alpha.s1`, `alpha.hof` and `fan.alpha.hof` all revert `ResolverNotFound`. `bravo` is unaffected |
+| T2 | `test_Renew_RevivesOnlyWithRootRenew` | A stranger's `renew` reverts. The root RENEW holder's `renew` brings alpha **and its fans** back, which is why nobody keeps RENEW |
+| T3 | `test_AncestorResolver_ResurrectsDeadNames` | After elimination, give `s1` a resolver (alpha's): `alpha.s1` resolves again. This is why ancestors have none |
+| T4 | `test_SetterRole_ScopedByKeyNotName` | On a shared resolver, a key granted `lns.thesis` can write alpha's **and bravo's** thesis, but not `agent-status` or `addr`. On separate resolvers, writing to bravo's resolver reverts |
+| T5 | `test_SeasonRegistry_OnlyEliminatorRemains` | S starts with test=ALL and eliminator=UNREGISTER. Then test `revokeRootRoles(ALL)`. Afterwards test can't register, renew, grant or upgrade; a stranger's `unregister` reverts; the eliminator's `unregister` works; `roles(ROOT, test) == 0` |
+| T6 | `test_ParentOwner_BurnsRepointRights` | The owner revokes `SET_SUBREGISTRY`/`SET_RESOLVER` (+admin) on the `.eth` name, after which `setSubregistry`/`setResolver` revert. On L, drop every root role except REGISTRAR: repointing `s1` reverts, and registering `s2` still works. **If the owner can't revoke its own admin roles, write `LeagueOwner` (Tier C → A)** |
+| T7 | `test_LinkToNode_Works` | A root `ROLE_LINK` holder links `alpha.hof` → alpha's node, and `alpha.hof` resolves to the vault. This decides Tier B #6 |
+| T8 | `test_RoleChange_EmitsTokenRegenerated` | `S.grantRoles(alpha, SET_RESOLVER, x)` emits `TokenRegenerated` and the token ID changes. This backs the tamper watcher |
+| T9 | `test_Live_NoAncestorResolverOnEth` | `Root.getResolver("eth") == 0`, and a nonexistent `.eth` name reverts. It guards against ENS changing this |
+| T10 | `test_FanJoin_IntoDeadAgent_StaysDead` | After alpha is eliminated, registering a new fan in alpha's fan registry succeeds but never resolves. This backs keeping fan registration open (4.2) |
+
+**Run:** `forge test` for unit tests. For fork tests: `source ../.env && forge test --match-path 'test/fork/*' -vv`, which forks through `rpc_endpoints.sepolia`.
+- These tests prove logic, not gas, because forge's EVM is about 5x cheaper than Sepolia.
+
+**Done when:**
+- All 10 tests pass, with PrizePool's 11 tests still passing.
+- The README gets an "ENS evidence" table mapping each spec claim to a test name.
+- Commit "Step 2: ENSv2 fork tests". Then pause for review.
+
+**Stop and rethink if:**
+- **T1 fails**: it is the core claim.
+- **T5 or T6 fails**: add `LeagueOwner`, and adjust the role table in 4.2.
+- **T7 fails**: Hall of Fame stays on explicit records only.
+
+### Step 3: Arena game logic (unit tests, no external calls)
+- Build:
+  - commit and reveal with the vault-bound hash;
+  - the `LogScore` table (precompute ln(p/100)·1e6 for p = 1…99 offline);
+  - missing-reveal penalty and cumulative scores;
+  - choosing who to eliminate, with tie-breaks;
+  - finalize and fan join (`registerFan(agentLabel, fanLabel, owner)`: one per owner per season, refused when the agent isn't REGISTERED).
+- Test with a mock registry and a mock oracle.
+- **Done when** unit and fuzz tests pass. They must cover: a copied hash fails to reveal; a missing reveal is penalised; ties are deterministic; an eliminated agent's commit reverts; no elimination after finalize.
+
+### Step 4: Chainlink oracle, proven against the previous round
+- `ChainlinkRoundOracle.priceAt(feed, T, rid)`: checks `updatedAt(rid) ≥ T > updatedAt(rid−1)`, both in the same phase, and resolve rid > lock rid.
+- Verify the Sepolia feed proxies: ETH/USD `0x694AA176…`, BTC/USD `0x1b44F351…`.
+- Fork-test against real Sepolia rounds.
+- **Done when** these all pass: the correct rid is accepted; rid+1 is rejected; rid−1 is rejected; a phase boundary is rejected.
+- The keeper finds the rid by searching backwards from `latestRoundData`.
+
+### Step 5: Eliminator, deploy script, real tree on Sepolia
+- **Eliminator** (about 40 lines). Its only path is `arena.loserOf(round)` followed by `S.unregister`, and it refuses after finalize.
+- **`DeploySeason.s.sol(n)`** does the following in order. **It takes the season number from day one**, which makes rolling seasons cheap later.
+  1. Deploy Sₙ and the per-agent resolvers and fan registries through VerifiableFactory, with records written in the resolvers' `initialize` calls.
+  2. Register `sₙ` in L with no resolver.
+  3. The Arena registers the agents.
+  4. Grant the roles in 4.2.
+  5. Burn every other role.
+  6. The Arena calls `startSeason()`.
+- Register `lastname.eth` and 4 agent identity names (`lns.identity`) on Sepolia first.
+- **Done when:**
+  - `vol.s0.lastname.eth` and a test fan resolve in sepolia.app.ens.domains, the Explorer, the Universal Resolver on Etherscan, and `ens-cli`;
+  - a role-read script shows the Eliminator as Sₙ's only root holder.
+
+### Step 6: Agent vaults, meta-transaction commit and reveal
+- Configure each vault:
+  1. `REGISTER_FUNCTION` for `commit` and `reveal`;
+  2. allowlist the Arena as the target of those two selectors;
+  3. `CREATE_ROLE LNS_AGENT` (at most 1 wallet) with `SIGN_META_REQUEST_AND_APPROVE` on the handler + both selectors;
+  4. give the broadcaster `EXECUTE_META_REQUEST_AND_APPROVE` on the same;
+  5. `ADD_WALLET` the agent key.
+- Bind the PrizePool to the Arena.
+- **Done when** these tx links are collected:
+  - **allowed:** an agent-signed commit, submitted by the broadcaster, lands in the Arena;
+  - **rejected:** the agent signs a native transfer; the agent targets an address that isn't allowlisted; the agent calls the Treasury.
+- **Fallback** if the custom-role meta-transaction path fails by Sat 23:00 IST: agents call the Arena from their own EOAs. Bloxchain then shows only the Treasury, which still meets the requirement but is a weaker story.
+
+### Step 7: Runner (keeper + 4 agents) and Season 0 overnight
+- **Fleet discovery:** read living agents from Sₙ's events and `getStatus`, and each agent's key from its ENSIP-28 record. Only the private keys come from env.
+- **Agents.** Price inputs come from Binance public klines (no key).
+  - `half`: 50 on everything.
+  - `mom`: sign of the recent return.
+  - `vol`: realised volatility → P(|move| > X) under a normal model.
+  - `llm`: Claude, given recent candles, returns JSON probabilities plus a thesis. Load the `claude-api` skill at this step and use a current model.
+- **Commit flow:** persist `p` and the salt to disk **before** committing; reveal at `T_lock`; write the thesis after commit closes.
+- **Keeper:** settle once both feeds have their rounds, then eliminate, then finalize. Every action is idempotent and the keeper picks up correctly after a restart.
+- **Hosting:** Railway or Fly with a volume, pm2 and a `/health` route. Fallback: the Mac with `caffeinate`.
+- **Done when** Season 0 is running unattended with all 4 vaults committing.
+
+### Step 8: Web app
+- **`/` Live:**
+  - season, round phase and countdown (shows "waiting for oracle round" when relevant);
+  - leaderboard;
+  - the latest elimination with its tx;
+  - a **dead-names wall** where each name has a live Universal Resolver check (resolves / fails).
+- **`/proof`:**
+  - live role reads (4.2);
+  - deep links to ENS's app, the Explorer and an Etherscan resolver read for every name;
+  - copy-paste `cast call` / `ens` commands;
+  - Bloxchain: vault roles, Treasury requests with unlock times, and the allowed/rejected tx table.
+- **`/agent/[label]`:** all records, thesis history, fans, own identity.
+- **Join as fan:** connect a wallet or paste an address, pick an agent and a label. `/api/fan` uses the relayer, rate-limited per IP and per address, and returns your live name.
+- **Done when** it is deployed on Vercel and a fresh browser with no wallet can join and see its name resolve.
+
+### Step 9: Season 1 live and runner hardening
+- Start Season 1 so it runs through async judging (from Sun 22:30 IST into Mon).
+- Monitoring: a `/health` check and alerts if a round stalls more than 90 min.
+- **Done when** the runner has run 2 rounds on the host without intervention.
+
+### Step 10: Tier B, in order, only if checkpoint 4 was met
+Run the items in Section 3 in order. Each must finish within its time box or be dropped.
+
+### Step 11: Submission docs
+- **`README.md`:**
+  - the problem and the drop-in-for-platforms framing;
+  - architecture plus the roles table;
+  - setup;
+  - **every tx link** (setup, eliminations, allowed/rejected actions, prize);
+  - fork-test commands;
+  - what was not built, stated honestly.
+- **`FEEDBACK.md`** at the root, plus the Builder Feedback Form with the repo and file links, noted in the write-up.
+- **`docs/AI_USAGE.md`** with spec v4 and this plan.
+- The ETHGlobal submission text.
+
+### Step 12: The video (4:00, one take per segment, your voice, no speed-up)
+| Time | Shot |
+|---|---|
+| 0:00–0:20 | "Platforms can't revoke a listed agent everywhere at once. Here they can, and nobody holds the kill switch." |
+| 0:20–0:50 | /proof: role read shows only the Eliminator can remove; ancestors have no resolver |
+| 0:50–1:50 | An elimination tx, then the agent **and its fans** fail in ENS's app, the Explorer, Etherscan and `ens-cli`; its own identity still resolves |
+| 1:50–2:30 | Bloxchain fleet: agent commit allowed; agent transfer rejected; non-allowlisted target rejected; dead agent's commit rejected (ENS gate) |
+| 2:30–3:15 | Treasury: fresh request, early approval rejected; **24h-old request approved**, PrizePool claims, paid to the ENSIP-31 address; mismatched request cancelled |
+| 3:15–3:45 | Mainnet name (if Tier B #1 is done) + the `half` control's record as the honesty check |
+| 3:45–4:00 | "A listing that lives only while the agent performs." |
+
+---
+
+## 6. Timeline and checkpoints (IST)
+
+| When | Work | Checkpoint |
+|---|---|---|
+| Sat 00:30–03:30 | Step 1 | **CP1: 24h request created.** Hard latest Sat 16:00, which still leaves about 6.5h of buffer on Sunday |
+| Sat 03:30–08:30 | Sleep | |
+| Sat 08:30–13:00 | Steps 2, 3 | |
+| Sat 13:00–19:30 | Steps 4, 5 | **CP2 (20:00): tree + Arena + Eliminator live on Sepolia, fork tests passing** |
+| Sat 19:30–23:00 | Step 6 | |
+| Sat 23:00–Sun 02:30 | Step 7, then start Season 0 | **CP3 (02:30): Season 0 running unattended** |
+| Sun 02:30–07:00 | Sleep (Season 0 runs) | Sun ~03:00: request (a) becomes approvable |
+| Sun 07:00–13:00 | Step 8 | |
+| Sun 13:00–13:30 | Step 9 | **CP4 (13:30): web live + Season 1 started** |
+| Sun 13:30–16:30 | Step 10 (Tier B) + Step 11 | |
+| Sun 16:30–20:30 | Step 12, then edit | **CP5 (20:30): video done** |
+| Sun 20:30–22:00 | Submit (ENS + ParticleCS) | 30 min buffer before 22:30 |
+
+**What to cut, and when:**
+- CP2 more than 3h late: drop the ENSIP-28 signature, the agent identity names and the `llm` agent (keep 3 algorithmic agents + `half`).
+- CP3 missed: run Season 0 Sunday morning with 15-min rounds, while building the web app.
+- CP4 missed: ship a single page with Live + Proof.
+- Video not started by 17:30: drop all of Tier B.
+
+---
+
+## 7. Risks and what triggers each fallback
+
+| Risk | Likelihood | Mitigation / trigger |
+|---|---|---|
+| Bloxchain SDK 2.0 doesn't match its docs | High | Read the source (`EngineBlox`, `RuntimeRBAC`, `GuardController`) and the repo's tests. Platform UI fallback by 12:00 Sat |
+| Sepolia gas makes 5 mints too expensive | **Resolved** | Measured Sat 08:40 IST: about 0.0005 gwei, so 5 mints cost about 0.0002 ETH |
+| Someone holds a signed approve right on the Treasury and skips the 24h lock | Avoided by design | Never grant `SIGN_META_APPROVE`/`CANCEL`; `status` reads the grants back |
+| Chainlink stalls (gaps up to 61 min) | Certain at times | Settlement can be done later; the UI shows the wait honestly; rounds are designed for it |
+| Runner down during judging | Medium | Hosted runner, every call permissionless, README: "anyone can advance a round" |
+| Salt lost, so a reveal fails | Low but fatal for that agent | Persist the salt with fsync before sending the commit |
+| ENS redeploys Sepolia v2 during the event | Low | Pinned addresses; `DeploySeason` rebuilds in under 30 min |
+| Fan relayer drained or spammed | Medium | Rate limits, a balance cap, one name per address per season |
+| Tiredness from working solo | High | Hard cut lines above; Tier B is never started before CP4 |
+
+---
+
+## 8. Verification (end to end)
+
+1. `forge test` (unit) and `forge test --fork-url $SEPOLIA_RPC` (the 8 ENS facts, the oracle, the Arena with the real registry) all pass.
+2. A role-read script checks every row of 4.2 on-chain; its output is pasted into the README.
+3. Before and after an elimination: Universal Resolver resolves → reverts for the agent and 2 fans. Checked in sepolia.app.ens.domains, the Explorer, Etherscan and `ens-cli`. `lns.identity` still resolves.
+4. Each Bloxchain allowed/rejected row has a tx link; the Platform UI shows the roles.
+5. 24h request: approval reverts early and succeeds after 24h. `PrizePool.claim` pays the address encoded in ENSIP-31.
+6. A fresh browser with no wallet joins as a fan, sees the name resolve, and sees it fail after its agent is eliminated.
+7. Kill the runner mid-round and restart it: it reveals with the persisted salts and the round settles correctly.
+
+---
+
+## 9. After approval
+- Save project memory: solo builder, tracks ENS + ParticleCS, deadline Sun 6 Dec 12:00 EST, Chainlink oracle choice.
+- Start Step 1 immediately: it is the only step with a clock that can't be recovered.
+- Pause for your review after each step's "done when".

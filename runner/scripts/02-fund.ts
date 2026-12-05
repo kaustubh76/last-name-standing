@@ -1,0 +1,38 @@
+// Tops up helper wallets with gas from DEPLOYER, and the Treasury with prize money.
+// Safe to re-run: only sends the difference when a balance is below target.
+import { formatEther, parseEther, type Address } from "viem";
+import { addr, etherscanTx, pub, wallet, type Role } from "../src/env.js";
+import { loadDeployments, saveDeployments } from "../src/deployments.js";
+
+const GAS_TARGETS: [Role, bigint][] = [
+  ["BROADCASTER", parseEther("0.01")],
+  ["REFEREE", parseEther("0.003")],
+  ["COUNCIL1", parseEther("0.003")],
+  ["COUNCIL2", parseEther("0.003")],
+];
+const TREASURY_TARGET = parseEther(process.env.TREASURY_FUND_ETH ?? "0.06");
+
+const deployer = wallet("DEPLOYER");
+const d = loadDeployments();
+
+async function topUp(label: string, to: Address, target: bigint) {
+  const bal = await pub.getBalance({ address: to });
+  if (bal >= target) {
+    console.log(`= ${label.padEnd(12)} ${formatEther(bal)} ETH (target ${formatEther(target)})`);
+    return;
+  }
+  const value = target - bal;
+  const hash = await deployer.sendTransaction({ to, value, account: deployer.account!, chain: deployer.chain });
+  const r = await pub.waitForTransactionReceipt({ hash });
+  if (r.status !== "success") throw new Error(`funding ${label} failed: ${hash}`);
+  (d.funding[label] ??= []).push(hash);
+  saveDeployments(d);
+  console.log(`+ ${label.padEnd(12)} +${formatEther(value)} ETH  ${etherscanTx(hash)}`);
+}
+
+console.log(`deployer balance ${formatEther(await pub.getBalance({ address: addr("DEPLOYER") }))} ETH`);
+for (const [role, target] of GAS_TARGETS) await topUp(role, addr(role), target);
+
+const treasury = d.accounts.treasury?.address;
+if (treasury) await topUp("treasury", treasury, TREASURY_TARGET);
+else console.log("treasury not minted yet: run `npm run mint`, then this again");

@@ -1,0 +1,26 @@
+{
+  "name": "lns-runner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prizepool:record": "tsx scripts/00-prizepool.ts",
+    "keys": "tsx scripts/01-keys.ts",
+    "fund": "tsx scripts/02-fund.ts",
+    "mint": "tsx scripts/03-mint.ts",
+    "treasury:roles": "tsx scripts/04-treasury-roles.ts",
+    "request": "tsx scripts/05-request.ts",
+    "status": "tsx scripts/status.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
+    "dotenv": "18.0.10",
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

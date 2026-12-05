@@ -1,0 +1,101 @@
+{
+  "chainId": 11155111,
+  "accounts": {
+    "treasury": {
+      "address": "0xF46672749C5bEDD92D50158fE3784C23cEF1b0Ef",
+      "mintTx": "0xfb6b7b778874ecc0fc34fc60fe01cb6364af604eac74754bff208d9e0d7db9ac",
+      "owner": "0xe7A903aD402F2D670723038dc43337CC086DC850",
+      "broadcaster": "0xd0eAD2dEb4C9EfE64674142350277fa02755b288",
+      "recovery": "0x462420785c6B912B3F50df248222EB8531fA1A30",
+      "timeLockSec": "86400"
+    },
+    "vault-vol": {
+      "address": "0x8496a139aA0Ad2e7d7A3D2b8318fa16582a5e73E",
+      "mintTx": "0xfdda22c3d4b7fa77796e991a8c1027e8e67aed2d60d1afb40e3606f9f955f0af",
+      "owner": "0xe7A903aD402F2D670723038dc43337CC086DC850",
+      "broadcaster": "0xd0eAD2dEb4C9EfE64674142350277fa02755b288",
+      "recovery": "0x462420785c6B912B3F50df248222EB8531fA1A30",
+      "timeLockSec": "86400"
+    },
+    "vault-mom": {
+      "address": "0x5b54ffafb8993fc82C1965443AF237838aAbe71A",
+      "mintTx": "0x0eff6a4c94a071eefa922e0bc9a1098c1f048e4f90fd0d725b97339227dc38f9",
+      "owner": "0xe7A903aD402F2D670723038dc43337CC086DC850",
+      "broadcaster": "0xd0eAD2dEb4C9EfE64674142350277fa02755b288",
+      "recovery": "0x462420785c6B912B3F50df248222EB8531fA1A30",
+      "timeLockSec": "86400"
+    },
+    "vault-half": {
+      "address": "0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+      "mintTx": "0xf6a76222019ac85ba1d41eb21659d9fa7b90529fef5d3fe7f7d9be831fa17662",
+      "owner": "0xe7A903aD402F2D670723038dc43337CC086DC850",
+      "broadcaster": "0xd0eAD2dEb4C9EfE64674142350277fa02755b288",
+      "recovery": "0x462420785c6B912B3F50df248222EB8531fA1A30",
+      "timeLockSec": "86400"
+    },
+    "vault-llm": {
+      "address": "0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+      "mintTx": "0x04510cfb7beb547c03b0b5710a994e13d2357d25bcc771fcc9adf59443965d74",
+      "owner": "0xe7A903aD402F2D670723038dc43337CC086DC850",
+      "broadcaster": "0xd0eAD2dEb4C9EfE64674142350277fa02755b288",
+      "recovery": "0x462420785c6B912B3F50df248222EB8531fA1A30",
+      "timeLockSec": "86400"
+    }
+  },
+  "requests": {
+    "prize": {
+      "txId": "3",
+      "payee": "0x45dD6b00988bD23fcBAE62D7e71423b51A0C7688",
+      "valueWei": "50000000000000000",
+      "requester": "0xbb425A25EE43C2B20e3fe609f2fA1B63e2a6C90D",
+      "requestTx": "0x1f7646fa2304bfa05efba946f536f4f0b2976fe8f368ef632ab4301b96760f0e",
+      "releaseTime": "1796529384",
+      "releaseTimeUtc": "2026-12-06T03:56:24.000Z",
+      "status": "pending"
+    },
+    "mismatch": {
+      "txId": "4",
+      "payee": "0x000000000000000000000000000000000000dEaD",
+      "valueWei": "50000000000000000",
+      "requester": "0xbb425A25EE43C2B20e3fe609f2fA1B63e2a6C90D",
+      "requestTx": "0x95f10101a5dcf4fa4d0d795f6f525345e602eb51ac373c1c23e4490d3a57f69a",
+      "releaseTime": "1796529408",
+      "releaseTimeUtc": "2026-12-06T03:56:48.000Z",
+      "status": "pending"
+    }
+  },
+  "funding": {
+    "BROADCASTER": [
+      "0x2f8e271009ab761c48eddab5be207d0599c36e55483d4a9e077977ddd85f76fe"
+    ],
+    "REFEREE": [
+      "0xad3c67b0fb3456ca30278426019fd00d1bae1eb48680515ce2742e73a3e49d5e"
+    ],
+    "COUNCIL1": [
+      "0x79eaca393f72bbf65d198935d76618787436638120e63c5be00868bd7a024936"
+    ],
+    "COUNCIL2": [
+      "0x5e94617f9b8d3064a26d53c79c249d0985d48efca62d90c92d12a90b31c923c5"
+    ],
+    "treasury": [
+      "0x425285a6db7859e0ec2d1dbeaf36e1267aeffaf43e8ee372a2ee3fff7cb55057"
+    ]
+  },
+  "prizePool": {
+    "address": "0x45dD6b00988bD23fcBAE62D7e71423b51A0C7688",
+    "deployTx": "0x6f5b4b8085d4b2351424a922f37799b23fb526e66c503072ef74dc30722218ba",
+    "prizeWei": "50000000000000000"
+  },
+  "treasuryRoles": {
+    "configTx": "0x2fafd373490c2636cb74ec319781084b49c2736e8dce4d335eab8f5748ff6501",
+    "roles": {
+      "REFEREE": [
+        "0xbb425A25EE43C2B20e3fe609f2fA1B63e2a6C90D"
+      ],
+      "COUNCIL": [
+        "0xba4258E036bC5c1a2422E7E8969B2c8228d7C430",
+        "0x9c566bBC7b7378458eA8aF71D11331d5c45B25a0"
+      ]
+    }
+  }
+}
