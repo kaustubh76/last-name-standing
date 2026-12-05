@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import {Test, Vm} from "forge-std/Test.sol";
+import {Vm} from "forge-std/Test.sol";
+import {ForkBase} from "./ForkBase.sol";
 import {
     Grant,
     Status,
@@ -25,7 +26,7 @@ import {ERC1155Sink} from "../../src/utils/ERC1155Sink.sol";
 ///       alpha (own resolver rA, fan registry fanA)    bravo (own resolver rB, fan registry fanB)
 ///         fan.alpha (resolver rA)
 /// Run: source ../.env && forge test --match-path 'test/fork/*' -vv
-contract EnsLayoutForkTest is Test, ERC1155Sink {
+contract EnsLayoutForkTest is ForkBase, ERC1155Sink {
     IPermissionedRegistry constant ROOT = IPermissionedRegistry(EnsSepolia.ROOT_REGISTRY);
     IPermissionedRegistry constant ETH = IPermissionedRegistry(EnsSepolia.ETH_REGISTRY);
     IVerifiableFactory constant FACTORY = IVerifiableFactory(EnsSepolia.VERIFIABLE_FACTORY);
@@ -56,17 +57,7 @@ contract EnsLayoutForkTest is Test, ERC1155Sink {
     uint256 ALPHA = LibName.labelhash("alpha");
 
     function setUp() public {
-        if (!vm.envExists("SEPOLIA_RPC_URL")) {
-            vm.skip(true, "SEPOLIA_RPC_URL not set: fork tests skipped (source ../.env to run them)");
-            return;
-        }
-        uint256 forkBlock = vm.envOr("FORK_BLOCK", uint256(0));
-        if (forkBlock == 0) {
-            // Public RPCs are load-balanced: the newest block may be missing on some nodes
-            // ("block not found"). Pin a few blocks behind the tip, which every node has.
-            forkBlock = vm.parseUint(vm.toString(vm.rpc("sepolia", "eth_blockNumber", "[]"))) - 5;
-        }
-        vm.createSelectFork("sepolia", forkBlock);
+        if (!_forkSepolia()) return;
 
         far = uint64(block.timestamp + 3650 days);
         saltBase = uint256(keccak256(abi.encode("lns-fork", block.number, address(this))));

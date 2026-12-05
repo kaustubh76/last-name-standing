@@ -9,7 +9,8 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 - [x] **Step 1 live on Sepolia** (5 Dec 2026): PrizePool, Bloxchain Treasury + 4 agent vaults, REFEREE/COUNCIL roles, the 24h prize request
 - [x] **Step 2:** ENSv2 behaviour proven against the live Sepolia deployment (12 fork tests, below)
 - [x] **Step 3:** Arena game logic + Eliminator (20 unit/fuzz tests; 47/47 overall)
-- [ ] Step 4+: Chainlink oracle, season tree on Sepolia, agent vaults, agents, web
+- [x] **Step 4:** Chainlink round-proof oracle (8 fork tests on real Sepolia rounds; 55/55 overall)
+- [ ] Step 5+: season tree on Sepolia, agent vaults, agents, web
 
 | What | Address / tx |
 |---|---|
@@ -44,6 +45,18 @@ official ENSv2 contracts (VerifiableFactory, UserRegistry, PermissionedResolver,
 cd contracts && set -a && . ../.env && set +a
 forge test                              # unit + fork (fork suite skips without SEPOLIA_RPC_URL)
 forge test --match-path 'test/fork/*' -vv
+```
+
+## Prices nobody can choose
+
+`ChainlinkRoundOracle.priceAt(feed, t, roundId)` accepts a round only if it is the **first** Chainlink round updated
+at or after `t` (the round before it updated strictly before `t`). For any `t` exactly one round id passes
+(`testFuzz_ExactlyOneRoundAccepted`, on real Sepolia rounds), so whoever settles a league round can't pick the
+price, and anyone can settle late and get the same answer. No API key, no keeper trust.
+
+```sh
+cd runner && npm run oracle:find -- -3600   # finds the proving rounds for ETH/USD and BTC/USD at now-1h,
+                                            # and cross-checks them with the compiled oracle (deployless eth_call)
 ```
 
 ## Step 1: Treasury and the 24h prize request

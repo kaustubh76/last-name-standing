@@ -486,11 +486,60 @@ Reused: `IENSv2.sol` (registry, resolver and `Status` types), `LibName.dnsEncode
   3. The agent key needs setter roles for `lns.thesis` and `agent-status`.
 
 ### Step 4: Chainlink oracle, proven against the previous round
-- `ChainlinkRoundOracle.priceAt(feed, T, rid)`: checks `updatedAt(rid) ≥ T > updatedAt(rid−1)`, both in the same phase, and resolve rid > lock rid.
-- Verify the Sepolia feed proxies: ETH/USD `0x694AA176…`, BTC/USD `0x1b44F351…`.
-- Fork-test against real Sepolia rounds.
-- **Done when** these all pass: the correct rid is accepted; rid+1 is rejected; rid−1 is rejected; a phase boundary is rejected.
-- The keeper finds the rid by searching backwards from `latestRoundData`.
+
+**Checked on-chain (Sat 11:45 IST):**
+- ETH/USD `0x694AA176…` and BTC/USD `0x1b44F351…` both have decimals 8 and proxy version 4.
+- Both are on **phase 1, unchanged since January 2023**: round ids are `(1 << 64) + aggregatorRound`, and the latest aggregator rounds are about 38.2k and 35.9k.
+- History is readable back to 2023, so late settlement works.
+- **Trap: `getRoundData(phase << 64 | 0)` returns all zeros instead of reverting.** A naive check that the previous round updated before T would pass against that zero. So the first round of a phase (aggregator round ≤ 1) is rejected explicitly. That case is effectively impossible during the event, because no phase change has happened since 2023.
+
+**Files:**
+```
+contracts/src/interfaces/AggregatorV3Interface.sol   minimal (getRoundData, latestRoundData, decimals)
+contracts/src/oracle/ChainlinkRoundOracle.sol        is IRoundOracle; stateless; deployed once in Step 5
+contracts/src/oracle/ChainlinkSepolia.sol            ETH_USD, BTC_USD constants (shared by tests + scripts)
+contracts/test/fork/ChainlinkOracle.t.sol            fork tests on real Sepolia rounds (skip without RPC, pin tip−5)
+runner/src/chainlink.ts                              findRoundAt(feed, t): exponential step back, then binary search
+runner/scripts/oracle-find.ts                        `npm run oracle:find -- <unixTime|-3600>` prints ETH/BTC rids + proofs
+```
+
+**`priceAt(feed, t, roundId)`** checks, in order:
+1. aggregator round > 1, else `PhaseBoundary`;
+2. `updatedAt(roundId) != 0`, else `RoundNotFound`;
+3. `updatedAt(roundId) ≥ t`, else `RoundBeforeTime`;
+4. `updatedAt(roundId − 1) != 0`, which is in the same phase by construction, and `< t`, else `NotFirstRoundAtOrAfter`;
+5. `answer > 0`, else `BadAnswer`.
+
+If all pass, it returns `answer`. There is deliberately **no maximum delay**: a late first round is still the unique answer, and a cap could deadlock a round, as in Step 3 decision 2.
+
+**Fork tests:**
+
+| Test | Asserts |
+|---|---|
+| `test_AcceptsUniqueFirstRound` | With `t = updatedAt(k−1) + 1`, rid `k` is accepted and returns `answer(k)` |
+| `test_AcceptsWhenUpdatedExactlyAtT` | `t = updatedAt(k)` → `k` is accepted (≥) |
+| `test_RejectsLaterRound` | `k+1` → `NotFirstRoundAtOrAfter` |
+| `test_RejectsEarlierRound` | `k−1` → `RoundBeforeTime` |
+| `test_RejectsPhaseBoundary` | aggregator rounds 0 and 1 → `PhaseBoundary` |
+| `test_RejectsUnknownRound` | latest+1000 → `RoundNotFound` |
+| `testFuzz_ExactlyOneRoundAccepted` | For any `t` in the last 12 rounds' window, exactly one rid in `[L−12, L]` is accepted (32 runs) |
+| `test_BothFeeds` | The same holds on BTC/USD |
+
+**TS finder** (used by the keeper in Step 7):
+- The script finds the rid for both feeds at `now − 1h`, re-reads it and the round before it, and prints the proof: `prev.updatedAt < t ≤ rid.updatedAt`.
+- If the latest round is still before `t`, it returns "not yet published".
+
+**Done when:**
+- The fork tests pass, and all earlier tests still pass.
+- `oracle:find` prints valid proofs for both feeds.
+- Commit "Step 4: Chainlink round-proof oracle". Then pause.
+
+**Estimate:** about 45–60 min, so done by about 12:45 IST.
+
+### Step 4 result: Sat ~11:30 IST, 55/55 tests (8 new oracle fork tests including 32 fuzz runs)
+- **The finder agrees with the contract:** `oracle:find` returns the same rid that the compiled `ChainlinkRoundOracle` accepts, checked by a deployless `eth_call`, for both feeds at t = now−1h and now−10min.
+- **The fork tests share `test/fork/ForkBase.sol`:** it skips without an RPC and pins 5 blocks behind the tip.
+- **The ETH/USD cadence has slowed to about 45 min** (rounds at …4628 → …7328 → …0088), against 1–31 min this morning. A round can take up to about 90 min before it can be settled. **Step 7 decision:** set the horizon to about 20 min, size Season 0 at about 3–4.5h, and have the keeper settle the moment both resolve rounds exist.
 
 ### Step 5: Eliminator, deploy script, real tree on Sepolia
 - **Eliminator** (about 40 lines). Its only path is `arena.loserOf(round)` followed by `S.unregister`, and it refuses after finalize.
