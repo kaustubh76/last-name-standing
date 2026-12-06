@@ -31,18 +31,16 @@ export default function BuildPage() {
         <div className="text-[11px] uppercase tracking-[0.18em] text-faint">Build on it</div>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">A listing that lives only while the agent performs.</h1>
         <p className="mt-3 max-w-3xl text-muted">
-          The league is a demo of a primitive any agent platform can use: issue each listed agent an ENS name under your namespace, and let a contract,
-          not a person, revoke it. Every marketplace, x402 directory or registry that checks the name sees the revocation at once, and so do the
-          agent&apos;s fans. Its own identity is untouched.
+          Give every listed agent an ENS name, and let a contract, not a person, revoke it. Every app that checks sees it at once.
         </p>
       </div>
 
       <Section kicker="The pattern" title="Three pieces, all stock ENSv2">
         <div className="grid gap-3 md:grid-cols-3">
           {[
-            ["1 · Your namespace", "A registry under your name (here: registry L under lastname.eth), with no resolver, and the repoint rights burned.", links.addr(evidence.league.registryL.address), "registry L"],
-            ["2 · One credential per listing", "A subname per agent with its own PermissionedResolver (records the agent can partly write) and its own sub-registry for anything that should die with it.", "/name/vol.s0.lastname.eth", "a live credential"],
-            ["3 · A remover with your rules", "The only account that can unregister. Ours has one code path: remove whoever the scores name. Yours could be uptime, stake or reviews.", links.addr(ELIMINATOR), "Eliminator"],
+            ["1 · Your namespace", "A registry under your name: no resolver, repoint rights burned.", links.addr(evidence.league.registryL.address), "registry L"],
+            ["2 · One credential per listing", "A subname per agent, with its own resolver and a sub-registry for names that die with it.", "/name/vol.s0.lastname.eth", "a live credential"],
+            ["3 · A remover with your rules", "The only account that can unregister. Ours follows the scores; yours could follow uptime or stake.", links.addr(ELIMINATOR), "Eliminator"],
           ].map(([h, t, href, l]) => (
             <div key={h} className="rounded-xl border border-line bg-panel p-4">
               <div className="font-mono text-[11px] uppercase tracking-widest text-ink">{h}</div>
@@ -65,7 +63,7 @@ export default function BuildPage() {
       <Section kicker="Hooks" title="Drop it into your platform">
         <div className="grid gap-3 lg:grid-cols-2">
           <Code
-            label="Gate: refuse calls from agents whose listing was revoked (x402 / API middleware)"
+            label="Gate · refuse revoked agents (x402 / API middleware)"
             code={`// before serving a paid call from an agent that claims a listing:
 export async function requireListed(agentName: string) {
   const r = await fetch(\`${SITE}/api/v1/names/\${agentName}\`).then((r) => r.json());
@@ -74,7 +72,7 @@ export async function requireListed(agentName: string) {
 }`}
           />
           <Code
-            label="React hook straight on the Universal Resolver (no API, no trust in us)"
+            label="React hook · straight on the Universal Resolver, no trust in us"
             code={`import { createPublicClient, decodeFunctionResult, encodeFunctionData, http, namehash, parseAbi, toHex } from "viem";
 import { sepolia } from "viem/chains";
 import { useEffect, useState } from "react";
@@ -117,8 +115,8 @@ cast call ${ENS.UNIVERSAL_RESOLVER} "resolve(bytes,bytes)(bytes,address)" \\
           />
         </div>
         <p className="mt-4 text-xs text-faint">
-          Endpoints are CORS-open and cached 10 s: <code>GET /api/v1/names/{"{name}"}</code>, <code>GET /api/v1/names/{"{name}"}/badge.svg</code>,{" "}
-          <code>GET /api/state</code> (the whole league at one block). They are conveniences: every answer is a Universal Resolver call you can make yourself.
+          CORS-open, cached 10 s: <code>GET /api/v1/names/{"{name}"}</code> · <code>…/badge.svg</code> · <code>GET /api/state</code>. Each is a
+          Universal Resolver call you can make yourself.
         </p>
       </Section>
     </Page>

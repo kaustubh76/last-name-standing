@@ -20,12 +20,9 @@ export default function ProofPage() {
       <div className="mt-8">
         <div className="text-[11px] uppercase tracking-[0.18em] text-faint">Proof</div>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">Don&apos;t trust us. Verify.</h1>
-        <p className="mt-3 max-w-3xl text-muted">
-          Every claim the league makes, checked live against Sepolia at the block shown, with the transaction, the test, or a command you can
-          run yourself. Nothing here is typed in by hand.
-        </p>
+        <p className="mt-3 max-w-3xl text-muted">Every claim below is re-checked live on Sepolia. Nothing is typed in by hand.</p>
       </div>
-      <Suspense fallback={<p className="mt-10 text-muted">Reading roles, resolvers, Chainlink rounds and the Treasury from Sepolia…</p>}>
+      <Suspense fallback={<p className="mt-10 text-muted">Checking every claim on Sepolia…</p>}>
         <Live />
       </Suspense>
     </Page>
@@ -75,8 +72,7 @@ async function Live() {
 
       <Section id="remove" kicker="1 · The kill switch" title="Who can remove a name? One contract, and it can't choose">
         <p className="max-w-3xl text-sm text-muted">
-          Every account that has <em>ever</em> held a role on the league&apos;s registries (from <code>EACRolesChanged</code> logs), and what it holds
-          now. On each season registry, the only remover is the Eliminator. Its one function takes no target: the Arena&apos;s scores name the loser.
+          Every account that ever held a role here, from <code>EACRolesChanged</code> logs. The only remover is the Eliminator, and it takes no target.
         </p>
         <RolesTable d={d} filter={(r) => seasonRegs.has(r.registryAddr.toLowerCase())} />
         <details className="mt-2 text-xs text-muted">
@@ -89,23 +85,21 @@ function eliminate(uint256 season) external returns (uint256 round, uint256 labe
     registry.unregister(labelId);    // agent + every fan stop resolving, everywhere
     arena.confirmElimination(season, round);
 }`}</pre>
-        <div className="mt-4"><TryIt /></div>
       </Section>
 
       <Section id="revive" kicker="2 · No resurrection" title="Can anyone bring a dead name back?">
         <p className="max-w-3xl text-sm text-muted">
-          Re-registering with the old fan registry would revive the agent <em>and its fans</em>; so would renewing, or upgrading the registry. On every started
-          season, no account holds <code>REGISTRAR</code>, <code>REGISTER_RESERVED</code>, <code>RENEW</code> or <code>UPGRADE</code>:{" "}
-          {revivers.length === 0 ? <span className="text-alive">✓ none, live</span> : <span className="text-dead">✗ {revivers.map((r) => `${r.who} (${r.registry})`).join(", ")}</span>}.
-          {d.snap.seasons.some((s) => s.phase === 1) && " A season still in setup lists the Arena as REGISTRAR: it gives that up in startSeason, in the same transaction that opens round 0."}
-          {" "}Fork tests prove each path: <code>test_ReRegister_WithOldFanRegistry_RevivesFans</code>, <code>test_Renew_DoesNotRevive_OnCurrentDeployment</code>,{" "}
-          <code>test_SeasonRegistry_OnlyEliminatorRemains</code>.
+          Re-registering, renewing or upgrading would revive it, so no account holds <code>REGISTRAR</code>, <code>REGISTER_RESERVED</code>,{" "}
+          <code>RENEW</code> or <code>UPGRADE</code> on a started season:{" "}
+          {revivers.length === 0 ? <span className="text-alive">✓ none, live</span> : <span className="text-dead">✗ {revivers.map((r) => `${r.who} (${r.registry})`).join(", ")}</span>}
+          {d.snap.seasons.some((s) => s.phase === 1) && <span className="text-faint"> (a season in setup lists the Arena until it starts)</span>}
         </p>
+        <div className="mt-4"><TryIt /></div>
       </Section>
 
       <Section id="fallback" kicker="3 · No fallback" title="Nothing above a dead name can answer for it">
         <p className="max-w-3xl text-sm text-muted">
-          The Universal Resolver falls back to the nearest ancestor&apos;s resolver. So the ancestors have none, and their owners gave up the right to set one.
+          Ancestors have no resolver, and their owners burned the right to add one: a dead name has nothing to fall back on.
         </p>
         <ul className="mt-3 space-y-1 font-mono text-sm">
           {d.noResolver.map((n) => (
@@ -153,8 +147,7 @@ function eliminate(uint256 season) external returns (uint256 round, uint256 labe
 
       <Section id="bloxchain" kicker="5 · Governed agents (Bloxchain)" title="Each agent can only commit and reveal">
         <p className="max-w-3xl text-sm text-muted">
-          Each agent plays from its own Bloxchain account (official BasicFactory). Its key may only <em>sign</em> <code>commit</code> and <code>reveal</code>,
-          aimed only at the Arena; the broadcaster relays them. Every other move was tried on purpose and refused on-chain:
+          Each agent&apos;s key may only sign <code>commit</code> and <code>reveal</code> to the Arena. Every other move was tried on-chain and refused:
         </p>
         <div className="mt-3 overflow-x-auto rounded-xl border border-line">
           <table className="w-full min-w-[720px] text-sm">
@@ -169,7 +162,7 @@ function eliminate(uint256 season) external returns (uint256 round, uint256 labe
             </tbody>
           </table>
         </div>
-        <div className="mt-4 text-[11px] uppercase tracking-[0.18em] text-faint">And what they did do: every commit the Arena recorded from a vault</div>
+        <div className="mt-4 text-[11px] uppercase tracking-[0.18em] text-faint">What they did do: every commit the Arena recorded, per vault</div>
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {d.plays.map((p) => (
             <div key={`${p.season}:${p.label}`} className="rounded-lg border border-line bg-panel p-3 text-xs text-muted">
@@ -196,27 +189,26 @@ function eliminate(uint256 season) external returns (uint256 round, uint256 labe
                   requested <Tx hash={t.requestTx}>tx</Tx> · {t.releaseTime > now ? <>unlocks in <Countdown to={t.releaseTime} done="unlocked" /></> : <>unlocked {new Date(t.releaseTime * 1000).toUTCString().slice(5, 22)} UTC</>}
                   {t.resolveTx && <> · approved <Tx hash={t.resolveTx}>tx</Tx></>}
                 </span>
-                {t.key === "mismatch" && <span className="text-xs text-faint">(a deliberately wrong payee, for the council to cancel)</span>}
+                {t.key === "mismatch" && <span className="text-xs text-faint">(wrong payee on purpose, for the council to cancel)</span>}
               </div>
             );
           })}
           {d.snap.prizePool.claims.map((c) => (
             <div key={c.tx} className="rounded-lg border border-alive/30 bg-alive/5 p-3 text-sm text-muted">
-              <span className="text-alive">paid</span> season {c.season}: {(Number(c.amountWei) / 1e18).toFixed(3)} ETH to the champion&apos;s vault <Addr a={c.to} />, the address its
-              ENSIP-31 <code>payment-preference</code> points at · <Tx hash={c.tx}>claim tx</Tx>
+              <span className="text-alive">paid</span> s{c.season} · {(Number(c.amountWei) / 1e18).toFixed(3)} ETH to the champion&apos;s vault <Addr a={c.to} />, its
+              ENSIP-31 address · <Tx hash={c.tx}>claim tx</Tx>
             </div>
           ))}
           <p className="text-xs text-faint">
-            Treasury <Addr a={evidence.treasury.address} />: REFEREE may only request; COUNCIL may only approve (after release) or cancel. Nobody holds the
-            signed-approve right that would skip the 24h. <Tx hash={evidence.treasuryRoles.configTx}>role config tx</Tx>
+            Treasury <Addr a={evidence.treasury.address} />: REFEREE requests, COUNCIL approves after 24h or cancels, nobody can skip the wait ·{" "}
+            <Tx hash={evidence.treasuryRoles.configTx}>role config tx</Tx>
           </p>
         </div>
       </Section>
 
       <Section id="oracle" kicker="7 · Prices nobody can choose" title="Each settle used the only Chainlink rounds the oracle accepts">
         <p className="max-w-3xl text-sm text-muted">
-          <code>ChainlinkRoundOracle.priceAt(feed, T, roundId)</code> accepts a round only if it is the <em>first</em> one at or after T: the round before it
-          updated strictly before T. Below, the round ids each settle transaction used, re-checked against Chainlink right now.
+          The oracle accepts only the first Chainlink round at or after T. Each settle&apos;s rounds, re-checked now:
         </p>
         <div className="mt-3 space-y-3">
           {d.oracle.map((p) => (

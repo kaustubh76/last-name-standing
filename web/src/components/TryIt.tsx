@@ -36,7 +36,7 @@ export function TryIt() {
   }
   return (
     <div className="rounded-xl border border-line bg-panel p-4">
-      <div className="text-[11px] uppercase tracking-[0.18em] text-faint">Try to cheat (simulated on the live contracts, nothing is sent)</div>
+      <div className="text-[11px] uppercase tracking-[0.18em] text-faint">Try to cheat · simulated live, nothing is sent</div>
       <div className="mt-3 flex flex-wrap gap-2">
         {ATTACKS.map(([k, l]) => (
           <button key={k} onClick={() => setAttack(k)} className={`rounded-md border px-2.5 py-1 text-xs ${attack === k ? "border-ink text-ink" : "border-line text-muted hover:text-ink"}`}>
