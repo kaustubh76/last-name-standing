@@ -22,6 +22,7 @@ export async function checkFromBrowser(name: string): Promise<NameCheck & { bloc
       args: [dnsEncode(name), addrCall(name)],
     })) as readonly [Hex, Address];
     const a = decodeFunctionResult({ abi: addrAbi, functionName: "addr", data });
+    if (/^0x0{40}$/i.test(a)) return { name, state: "unknown", error: "no address record (no such name)", block };
     return { name, state: "alive", addr: a, block };
   } catch (e) {
     const s = String((e as Error).message);

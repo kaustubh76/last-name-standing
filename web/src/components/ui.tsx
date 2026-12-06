@@ -144,3 +144,24 @@ export function VerifyLinks({ name }: { name: string }) {
     </span>
   );
 }
+
+/** Live countdown to a unix time (client clock is fine here: it's informational). */
+export function Countdown({ to, done = "now" }: { to: number; done?: string }) {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffectOnce(() => {
+    const i = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(i);
+  });
+  const left = to - now;
+  if (left <= 0) return <span>{done}</span>;
+  const h = Math.floor(left / 3600);
+  const m = Math.floor((left % 3600) / 60);
+  const s = left % 60;
+  return <span className="font-mono">{h > 0 ? `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s` : `${m}m ${String(s).padStart(2, "0")}s`}</span>;
+}
+
+import { useEffect } from "react";
+function useEffectOnce(f: () => void | (() => void)) {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(f, []);
+}

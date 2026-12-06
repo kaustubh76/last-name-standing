@@ -45,6 +45,7 @@ const aggregatorAbi = parseAbi([
 
 const EVENTS = [...arenaAbi, ...prizePoolAbi].filter((x) => x.type === "event");
 const MAX_FAN_CHECKS = 40;
+export const NO_ADDR = "no address record: only an ancestor's resolver answered (no such name)";
 const SEPOLIA_SLOT = 12;
 
 type Res<T = unknown> = { status: "success"; result: T } | { status: "failure"; error: Error };
@@ -66,6 +67,9 @@ function urAddr(name: string, r: Res | undefined): NameCheck {
   const [data] = r.result as [Hex, Address];
   try {
     const a = decodeFunctionResult({ abi: addrAbi, functionName: "addr", data });
+    // under a living agent ANY subname "resolves" through the agent's resolver (ancestor fallback),
+    // so a zero address means "no such name", never alive
+    if (/^0x0{40}$/i.test(a)) return { name, state: "unknown", error: NO_ADDR };
     return { name, state: "alive", addr: a };
   } catch {
     return { name, state: "unknown", error: "undecodable addr" };
