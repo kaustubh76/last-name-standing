@@ -109,6 +109,9 @@
     ],
     "RELAYER": [
       "0x887d574b7832bf4a4418d3fd4fdccda94ddd1072242b281f4cbda14599cf272e"
+    ],
+    "WEB_RELAYER": [
+      "0x0a781ae89b22442dd739128335666edc648cfe9e9d986524bbda2ae14e339815"
     ]
   },
   "prizePool": {
@@ -278,8 +281,38 @@
               "mom": "0x476f0dc5f9cbb11745e41357cbe9cc5cf77308fa69b4eaf458ffe01c9f288709",
               "llm": "0xf6c91835440fef8b0025f1aeda93cb2c7f2ebc66b08ab5d81f4a7470192b0bc0"
             },
-            "reveals": {},
-            "theses": {}
+            "reveals": {
+              "vol": "0x45a16aef163fa4d8b2c9f406de9cc1d10076bbf9451e92f29b62e926477840d1",
+              "mom": "0x22cb46827055be1c5436a03eb4cb34b15598e81d0128167a2f2944e7170ff1ad",
+              "llm": "0x6e117a80bcd644c8f401c374fbb71bc287a6d60fe4b620202a3decf1d0ec5749"
+            },
+            "theses": {
+              "vol": "0x1e4b1424047129a05f65cbbae077b2297e71e898882957a51d78fa6933206dfb",
+              "mom": "0x67d8d7aca3a50528cc542614202a3d0c3e31052823a181a75c361fff3652074c",
+              "llm": "0x35c8b6a39520b7713c4cc377ebfeb29d5e6b61105b8bf4ea9ea4a919b4286c67"
+            },
+            "settleTx": "0xb6e11acf0f10d8058600f7e43c58541957719e27c493cb454d4c0347c630b1ec",
+            "outcomes": 0,
+            "eliminated": "mom",
+            "eliminateTx": "0x3eee276162b3653766c8969e75a4a9f544133c3a70f2cee7365ba6811124e506"
+          },
+          "2": {
+            "commits": {
+              "vol": "0xfeec2ed15231b48a3844c406a62215b25d847935495212e20971a8420131f561",
+              "llm": "0x1b8c15687978c7a0aa4559cf2c14b4079ca9c9e4bacd81d2a260a735e1e7e8b0"
+            },
+            "reveals": {
+              "vol": "0x71d60ffaed1c4a42176cf6e4a71958824408b544724e0ab7c9f8e527f5a25311",
+              "llm": "0x5db659d487446835bc3f5000258247e35255f3f915d29bef0c18dedb0e2df256"
+            },
+            "theses": {
+              "vol": "0x42cad4da79631978a4ae4951758a95dd328beeff374dbe2dd8a7a2ecc22812ba",
+              "llm": "0xd4920330c4001860bf51cfcd02724a5a8326a3f3c33c97f1838b1a1d32c86054"
+            },
+            "settleTx": "0x77f4462f51d314486941a38785fbad14cbce726451fa39b9343c6efd1e6a7dd6",
+            "outcomes": 0,
+            "eliminated": "llm",
+            "eliminateTx": "0x835dc0c8554178365344cb574ad56fdcbf55c97c4ff06a7277f9ab9296e79459"
           }
         },
         "fans": [
@@ -303,9 +336,64 @@
             "owner": "0x5eEC2A5D20677468375F90Af107BB52EfD96b6BB",
             "tx": "0x0a0560bc2b659247993488d9b024f3a09c6838e6580471d61bbd5f8f8880ab93"
           }
-        ]
+        ],
+        "claimTx": "0xc1898a6e479cd014098205a78140bf488a4690749ad2e4ea497f57d2aa0f7c9a",
+        "champion": "vol"
       },
       "startTx": "0x574743ff504d8dd346f6ad8e3cd05896c9f4f2154bb5bb938ec2eafd6673eda6"
+    },
+    "1": {
+      "label": "s1",
+      "registry": "0x1A5E25f67E361Fe49C2ec97C940E0B4e897b6e48",
+      "agents": [
+        {
+          "label": "vol",
+          "name": "vol.s1.lastname.eth",
+          "vault": "0x8496a139aA0Ad2e7d7A3D2b8318fa16582a5e73E",
+          "key": "0x9Ac1552d680a99562e807f20E3E5771296462bA3",
+          "resolver": "0x70a87fDa62f14DC3A84Cd1D9320c32feE58e564f",
+          "fanRegistry": "0x9Dd72434Cab6B52E28aE85f95506819E5122b5c1",
+          "resolverTx": "0x16c34cf07736c6510c47d3e995d40b0c5be25fe5816a63b5867dfef11c964b6f",
+          "setupTx": "0x7f9181ed9f83911ba7afa4ef06699d43a0e005242b9474d251cd75f8a42bce74",
+          "registerTx": "0x38966d4a90d81e407a8dbf008881c399714f5fd6304ed7f926665622ad65e588"
+        },
+        {
+          "label": "mom",
+          "name": "mom.s1.lastname.eth",
+          "vault": "0x5b54ffafb8993fc82C1965443AF237838aAbe71A",
+          "key": "0x8A7E8c9cd6F5305beB5bB79a124ec8102b3aDa23",
+          "resolver": "0xCD6C24121ab5AfAa81e45dFAFDc582E08D663b66",
+          "fanRegistry": "0x76402aE367Cb982d1B6A3C4dc5ec323ed709F7cB",
+          "resolverTx": "0x47f609e18773a2ae1f00ac749851b76b38bfd92ee5c0877dc2bdf25ca6895270",
+          "setupTx": "0xbf8eaaec2e549ce00275d2ebc00184d5d170b4c90a1c0a0a3eb7c7f844c41c87",
+          "registerTx": "0xfb828737e44cbb52545e69cfbef5bf73cc824e2bf771e1d21d40290dc637a167"
+        },
+        {
+          "label": "half",
+          "name": "half.s1.lastname.eth",
+          "vault": "0x0Fdda69C04BF1f86B941164eCC7cb610FCD77C12",
+          "key": "0x5802c25FfFCcB34d8DD5B9e04a0D8062B4182b88",
+          "resolver": "0x58C04BE7434EB2019B5697b13CbdBd858Cd7eD7C",
+          "fanRegistry": "0xB652424E7A67Ff80b802363e7A7Ba0241c3Df521",
+          "resolverTx": "0x0f09a4094f1e4c8206d4950cb72b177c319bee1e4ed45443d3159c7ee10d4ab7",
+          "setupTx": "0xfc51e7edaa2e6bf9e98a383c3319b79b45e90a8036b2ec9c75632cd9f0fcc5b3",
+          "registerTx": "0xb13af879226cca44292040fbc9c0f65d476d7d93858524cce7fea18c6229b768"
+        },
+        {
+          "label": "llm",
+          "name": "llm.s1.lastname.eth",
+          "vault": "0xf19a39771f310FBe27A04DDf678935f62507A9D3",
+          "key": "0x81b90af5F4c10db2DAA53c8fEDCf12fF8706a246",
+          "resolver": "0xF91bdd95e08d1BdBB61F743C5f4D421104c83AAF",
+          "fanRegistry": "0xC950a2419459B01471E1D42852fD1F67D7Fa0fe9",
+          "resolverTx": "0x3ef61580389440516a50f199890ec0ff4d52339b06536108296475fad4fd9705",
+          "setupTx": "0x824d0ea8b674138ec4a899f4c4500282bf64fdc6b19cd86849362f1532603f73",
+          "registerTx": "0x9b292c6f18ecbc49e4a751faa760b8255003adce948ab22be63dfa08828c47f1"
+        }
+      ],
+      "registryTx": "0x5358e5eb92f41552cf915a3c1b3d12d681233832a391ac4a1f27e233968fd492",
+      "parentEntryTx": "0xcb0b1415f9da180f43960b1a6f408678edc4ecf338beaf5852c565fc8b494699",
+      "createTx": "0x508bbd8b289403595f893b69a49d0859963b9a8403ba6a87405a2343e5798736"
     }
   },
   "vaults": {

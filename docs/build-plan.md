@@ -945,23 +945,179 @@ The fork's feeds are frozen, so settle and eliminate can't run there. They're co
 - **Decided:** no LLM at runtime.
 - **Security note:** a `pgrep -fl` liveness check printed the runner's environment, including two Sepolia agent keys, into the local session output. Nothing was sent to any outside service. Those keys can only sign commit/reveal and hold under 0.001 test ETH. From now on, check liveness with `pgrep -f … | wc -l` or the heartbeat file.
 
-### Step 8: Web app
-- **`/` Live:**
-  - season, round phase and countdown (shows "waiting for oracle round" when relevant);
-  - leaderboard;
-  - the latest elimination with its tx;
-  - a **dead-names wall** where each name has a live Universal Resolver check (resolves / fails).
-- **`/proof`:**
-  - live role reads (4.2);
-  - deep links to ENS's app, the Explorer and an Etherscan resolver read for every name;
-  - copy-paste `cast call` / `ens` commands;
-  - Bloxchain: vault roles, Treasury requests with unlock times, and the allowed/rejected tx table.
-- **`/agent/[label]`:** all records, thesis history, fans, own identity.
-- **Join as fan:** connect a wallet or paste an address, pick an agent and a label. `/api/fan` uses the relayer, rate-limited per IP and per address, and returns your live name.
-- **Done when** it is deployed on Vercel and a fresh browser with no wallet can join and see its name resolve.
+**Season 0 finished unattended (Sun 13:21 IST).**
+- Round 1 eliminated `mom`; round 2 settled "no move" again and eliminated `llm`.
+- **`vol`, the calibrated agent, is the champion.**
+- The keeper claimed the PrizePool's 0.05 ETH to `vol`'s vault ([claim `0xc1898a6e…`](https://sepolia.etherscan.io/tx/0xc1898a6e479cd014098205a78140bf488a4690749ad2e4ea497f57d2aa0f7c9a)).
+- The runner is still up, idle: "prize already paid".
+- `deployments/sepolia.json` holds the uncommitted round 1–2 records. They go into the Step 8 commit.
+
+### Step 8: Web app: one page, Live + Names + Join + Proof (re-planned Sun 15:20 IST)
+
+**Context.**
+- It is 15:20 IST, about 2h behind the revised timeline (Step 8 was 13:15–16:30). Time box: **build 15:30–17:00, deploy by 17:20**.
+- You scaffolded `web/` at 15:10: Next.js 16.5, React 19.3, Tailwind 4, with `cacheComponents` and `partialPrefetching` on. Its `AGENTS.md` says this Next version has breaking changes, so I read the bundled docs in `web/node_modules/next/dist/docs/` before writing each kind of file:
+  - route handlers;
+  - server and client components;
+  - route segment config (`maxDuration`);
+  - environment variables.
+- Season 0 is FINISHED, so `registerFan` reverts there. The join needs **Season 1 deployed in SETUP**, which the Arena allows.
+
+**Your decisions:**
+- The RELAYER key goes on Vercel as a sensitive, Production-only env var. It is piped from `.env` and never printed.
+- Season 1 uses the same 20-min rounds as Season 0. Step 8 only deploys it; starting it is Step 9.
+
+**Design.**
+- **Live data is read in the browser:** viem talks to publicnode, which allows CORS (checked: `access-control-allow-origin: *`). Calls are batched with multicall3 and polled every 15 s. So:
+  - nothing is cached server-side;
+  - each check is a judge's own live read of Sepolia, which is the "proof in tools we didn't build" spirit.
+- **The server holds only one thing:** `/api/fan`, which has the RELAYER key.
+- **Static facts come from a generated file**, written from `deployments/sepolia.json` and the forge ABIs and committed inside `web/`. Vercel builds only `web/`.
+- **No wallet library.** The page offers three ways to give an address:
+  - paste one;
+  - "use my wallet", a ten-line `window.ethereum` `eth_requestAccounts` call;
+  - "make me a throwaway address", made in the browser; the key is never shown or stored.
+
+**Files.**
+```
+runner/scripts/web-export.ts  `npm run web:export` -> web/src/generated/lns.ts (committed). ABIs: Arena (full, for error
+                              decoding), UR (resolve + errors), Registry (getStatus, roles). Public data only: addresses,
+                              arena deploy block (from deployTx receipt, = getLogs start), deployer, seasons[n] agents, identity
+                              names + owners (NOT the ENS commit `secret`s), vault policy txs, the six rejections, Treasury
+                              requests + roles, runs (startTx, claimTx, champion, first allowed commit). Fails if any value
+                              matches /_PK|secret/ or a 32-byte hex outside tx-hash fields.
+web/src/lib/chain.ts          public client (sepolia; NEXT_PUBLIC_RPC_URL || publicnode; batch.multicall), dnsEncode,
+                              links (Etherscan tx/address, sepolia.app.ens.domains/<name>, ENS Explorer, Etherscan UR read),
+                              castResolve(name) -> exact `cast call <UR> "resolve(bytes,bytes)(bytes,address)" 0x.. 0x..`
+web/src/lib/league.ts         seasons() probe 0..9 until phase NONE; snapshot(n): seasonInfo, roundInfo, agentInfo+agentName,
+                              entryOf, getStatus; resolveMany(names): UR addr via multicall allowFailure -> {ok, addr} |
+                              {dead, errorName}; records(name): agent-context, lns.score, lns.thesis, lns.identity,
+                              accounts[11155111], agent-endpoint[web]; logs(): FanJoined/Settled/Eliminated/SeasonFinished
+                              from the deploy block, chunked; feedAge(): latestRoundData of arena.ethFeed/btcFeed;
+                              roleChecks(n): a port of runner/scripts/roles.ts as data {what, ok, cast}
+web/src/app/page.tsx          static server shell (header, section anchors) + client sections + static Proof tables
+web/src/app/League.tsx        "use client": season tabs (default = newest non-NONE season); status strip (phase, round,
+                              countdown to commitClose/tRes, or "waiting for Chainlink: latest ETH round N min old");
+                              leaderboard (status, score, this round's p's once revealed, thesis, expandable records);
+                              rounds (outcomes as the 4 questions, eliminated agent, settle/eliminate tx from logs)
+web/src/app/Names.tsx         "use client": names wall for the season: agents, fans (from FanJoined), identities (*bot.eth),
+                              ancestors (lastname.eth, s<n>.lastname.eth, expected NOT to resolve). Each row: live pill
+                              (resolves -> 0x.. / dead: ResolverNotFound) + ENS app, Explorer, Etherscan links + copy cast
+web/src/app/Join.tsx          "use client": agent picker (alive agents of the newest SETUP/LIVE season), label (same rule
+                              as Arena.isValidFanLabel: 3-32 of a-z 0-9 -, no hyphen at the ends), address (paste / wallet /
+                              throwaway) -> POST /api/fan -> "your name" card with a live UR pill, kept in localStorage so a
+                              returning judge sees it die
+web/src/app/RoleChecks.tsx    "use client": live PASS/FAIL list for section 4.2, each with its cast command
+web/src/app/api/fan/route.ts  POST {season, agent, fanLabel, owner}; RELAYER_PK server-only (no NEXT_PUBLIC_)
+runner/scripts/context.ts     + sync `agent-endpoint[web]` = <site>/?season=n#agent-<label> (LNS_WEB_URL); skip names
+                              that no longer resolve (today it would throw on a dead name)
+runner/package.json           + web:export
+```
+- Reused:
+  - the role rules in `runner/scripts/roles.ts`;
+  - the UR read pattern from `runner/src/fleet.ts` (`ensKeyOf`) and `runner/scripts/fan.ts` (the retry for stale reads);
+  - `dnsEncode` and `accountsKey` from `runner/src/ens.ts`, copied because the web can't import the runner (`env.ts` loads `.env`);
+  - the `PHASES` names.
+- New dependency: **`viem` 2.58.10** in `web/`, the same version as the runner.
+
+**`/api/fan`, in order:**
+1. Validate the body:
+   - `getAddress(owner)`;
+   - the label rule;
+   - agent `[a-z0-9]{1,16}`;
+   - season 0–99.
+2. Rate limit: 3 per IP per 10 min, in memory and per instance. That is best effort and stated as such; the on-chain limit is the real one.
+3. Reads, each answered with a plain-language error:
+   - season phase must be SETUP or LIVE, else 409 "Season n is finished: join Season m";
+   - `fanJoined(n, owner)` → 409;
+   - the agent must be REGISTERED in ENS → else 409 "eliminated";
+   - RELAYER balance must be ≥ 0.001 ETH → else 503.
+4. `simulateContract`, decoding Arena errors (`FanAlreadyJoined`, `BadFanLabel`, `UnknownAgent`, `WrongPhase`, `CredentialNotRegistered`). A label already taken under that agent reverts in the registry and comes back as "name taken".
+5. Send, then wait for the receipt:
+   - gas = estimate × 1.3;
+   - sends go one at a time through an in-process queue;
+   - one retry on a nonce error;
+   - `maxDuration` 60.
+6. Return `{name, owner, tx}`. The page then polls the UR until the name resolves, which absorbs publicnode stale reads.
+
+**Run order:**
+1. **Season 1 in SETUP** (DEPLOYER; it goes first, since the join needs it):
+   - `npm run season -- 1`;
+   - `npm run roles -- 1`, all PASS, with "Arena REGISTRAR expected until startSeason";
+   - `npm run vaults`, still ALL PASS. One Arena serves every season, so the vault allowlists don't change.
+2. `npm run web:export`, then build the lib and the sections, then `cd web && npm run build` (types and prerender).
+3. **Local tests** (`npm run dev`, with `web/.env.local` holding only `RELAYER_PK`, mode 600, gitignored twice):
+   - `curl` the page;
+   - API negatives: bad label → 400, Season 0 → 409, bad address → 400;
+   - one real join under a Season 1 agent with a throwaway owner → 200 + tx;
+   - `npm run resolve -- <fan name>` resolves to that owner;
+   - the same owner again → 409; a 4th call → 429.
+   - Then check the page visually with the browser skill if it's available, otherwise ask you to open it.
+4. **Vercel**, from `web/`:
+   - `vercel deploy --prod` as project `last-name-standing`;
+   - pipe `RELAYER_PK` from `.env` into `vercel env add RELAYER_PK production --sensitive`, without printing it;
+   - redeploy.
+   - A node script scans `.next/static` for the key's value and prints only a count, which must be 0.
+   - Repeat one join against the production URL.
+5. `LNS_WEB_URL=<url> npm run context -- 0`, then `-- 1`. A UR text read shows `agent-endpoint[web]`.
+6. README:
+   - the site link;
+   - Season 0's final report: `npm run season:report -- 0` between the markers;
+   - a short "web app" section.
+
+   Refresh `docs/build-plan.md`. Scan for `.env`, `_PK=0x` and the RELAYER key. Commit "Step 8: web app (live league, names wall, gasless fan join, proof), Season 1 in SETUP". Then pause.
+
+**Done when:**
+- The production URL loads in a fresh browser with no wallet and shows:
+  - Season 0's champion, its three eliminations with transactions, and dead names (`half`/`mom`/`llm` and their demo fans) failing live while `vol.s0` and the `*bot.eth` identities resolve;
+  - the role checks all PASS;
+  - the Bloxchain tables.
+- A join made there returns a name under Season 1 that resolves through the UR to the given address.
+
+**Cut if late, in this order:**
+1. the rounds history table;
+2. the expandable agent records;
+3. the cast commands (keep the links);
+4. live role checks (fall back to a static table).
+
+**If the Vercel API fails,** keep the site and show the `npm run fan` command in the join box.
+
+### Step 8 result: Sun ~16:20 IST, live at https://last-name-standing-alpha.vercel.app
+- **The app came from a parallel session (`lns-bf`)**, built 15:16–15:38. With your OK, I adopted it rather than build the plan's browser-read version.
+- **How it works:**
+  - a server snapshot pinned to a block, with `/api/state` polled every 4 s;
+  - `/api/fan`: the owner signs a join message, then the web relayer sends `registerFan`;
+  - `/api/lever`: a permissionless `eliminate`, sent only after a successful simulation.
+- **The web relayer has its own key**, `WEB_RELAYER_PK`, address `0x9234…1eAC`. It lives in `web/.env.local` and in Vercel Production only, not the root `.env`. I funded it with 0.006 ETH ([tx](https://sepolia.etherscan.io/tx/0x0a781ae89b22442dd739128335666edc648cfe9e9d986524bbda2ae14e339815)).
+- **Season 1 is deployed in SETUP:**
+  - 4 agents, 20-min rounds;
+  - `roles -- 1` and `vaults` both ALL PASS;
+  - one stale read during deploy, recovered by re-running the idempotent script.
+- **Tests, all run against live Sepolia:**
+
+  | Test | Where | Result |
+  |---|---|---|
+  | Season 0 join | Local | 409 |
+  | Bad label | Local | 400 |
+  | Real join `step8-check.half.s1` | Local | Resolves to its owner through the UR |
+  | Real join `judge-check.vol.s1` | Production | OK, sent by the web relayer |
+
+- **Bug found:** the same owner joining again right away also got 200. The transaction then reverted on-chain (`FanAlreadyJoined` held), but it wasted relayer gas.
+  - Fixed with a per-instance pending guard (owner + name, 2 min).
+  - Production now answers that case with 409 "already on its way" ([`guard-check.llm.s1`](https://sepolia.etherscan.io/tx/0x58be5ae4da7abe5a2b151db2a2217f00c9cf5b2b2802c634a52556c392760b95)).
+- **Generator fix:** `gen.mts` stopped copying `lastname.eth`'s ENS commit `secret` into the client data. It was harmless, since registration reveals it, but not evidence.
+- **`agent-endpoint[web]` is set:**
+  - `vol.s0` → the site;
+  - `*.s1` → `?join=<agent>`, which opens the join sheet for that agent;
+  - `context.ts` now skips dead names.
+- **README:** the site link, a web app section, and Season 0's final report (3× "no move"; `half`, `mom`, `llm` out; `vol` champion, prize paid).
 
 ### Step 9: Season 1 live and runner hardening
-- Start Season 1 so it runs through async judging (from Sun 22:30 IST into Mon).
+- **Re-planned Sun 15:20 IST.** Season 1 was deployed in SETUP in Step 8.
+  1. Restart the runner on season 1: `npm run runner:stop`, then `SEASON=1 npm run runner:bg`.
+  2. `npm run season:start -- 1` around 17:30.
+  3. Round 0's elimination (about 18:30–19:00) gives the video a fan who joined on the site dying.
+  4. Decide then whether a long-round Season 2 should stay live through judging.
 - Monitoring: a `/health` check and alerts if a round stalls more than 90 min.
 - **Done when** the runner has run 2 rounds on the host without intervention.
 

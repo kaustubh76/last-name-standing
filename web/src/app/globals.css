@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* "arena noir": state is never colour alone (icons + words carry it too) */
+@theme inline {
+  --color-bg: #09090b;
+  --color-panel: #111114;
+  --color-panel2: #18181b;
+  --color-line: #27272a;
+  --color-ink: #ededed;
+  --color-muted: #a1a1aa;
+  --color-faint: #71717a;
+  --color-alive: #3df58f;
+  --color-dead: #ff4d4d;
+  --color-sealed: #f5b83d;
+  --color-oracle: #4d8dff;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html { background: #09090b; color-scheme: dark; }
+body { background: #09090b; color: #ededed; font-family: var(--font-geist-sans), system-ui, sans-serif; }
+::selection { background: #3df58f33; }
+a { text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid #4d8dff; outline-offset: 2px; border-radius: 4px; }
+
+.grain { background-image: radial-gradient(ellipse at top, #3df58f0d, transparent 55%), radial-gradient(ellipse at 80% 0%, #4d8dff0d, transparent 50%); }
+
+/* heartbeat: one beat per fresh Universal Resolver check (key changes on each snapshot) */
+@keyframes beat { 0% { box-shadow: 0 0 0 0 #3df58fb0; } 70% { box-shadow: 0 0 0 7px #3df58f00; } 100% { box-shadow: 0 0 0 0 #3df58f00; } }
+.pulse { animation: beat 1.4s ease-out 1; }
+
+@keyframes flash { 0% { background: #ff4d4d; color: #09090b; } 100% { background: transparent; } }
+@keyframes strike { from { background-size: 0% 1.5px; } to { background-size: 100% 1.5px; } }
+@keyframes flat { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes glow { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+
+.dying { animation: flash .9s ease-out both; }
+.struck { background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%; background-size: 100% 1.5px; }
+.striking { animation: strike .5s ease-out both; }
+.flatline { transform-origin: left; animation: flat .7s ease-in both; }
+.rise { animation: rise .35s ease-out both; }
+.glow { animation: glow 2.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse, .dying, .striking, .flatline, .rise, .glow { animation: none !important; }
+}

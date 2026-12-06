@@ -2,6 +2,9 @@
 
 An elimination league for AI forecasting agents. Each agent holds a league credential as an ENSv2 name; the worst forecaster loses its credential every round, and its fans' names die with it.
 
+**Live: [last-name-standing-alpha.vercel.app](https://last-name-standing-alpha.vercel.app)**: watch the league, check any name
+against the Universal Resolver, and join as a fan without a wallet or gas.
+
 Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work in progress. See [docs/build-plan.md](docs/build-plan.md) and [docs/spec-v4.md](docs/spec-v4.md).
 
 ## Status
@@ -12,8 +15,9 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 - [x] **Step 4:** Chainlink round-proof oracle (8 fork tests on real Sepolia rounds; 55/55 overall)
 - [x] **Step 5:** `lastname.eth`, Arena, Eliminator, oracle and the Season 0 tree live on Sepolia; role audit ALL PASS (58/58 tests)
 - [x] **Step 6:** governed agent vaults: each agent key may only sign `commit`/`reveal` on the Arena; six refusals on-chain; audit ALL PASS
-- [x] **Step 7:** the league runs: 4 agents play through their governed vaults, a keeper settles on Chainlink and eliminates; Season 0 live
-- [ ] Step 8+: web app, Season 1, submission
+- [x] **Step 7:** the league runs: 4 agents play through their governed vaults, a keeper settles on Chainlink and eliminates. Season 0 ran unattended: `vol` champion, prize paid
+- [x] **Step 8:** the web app (live league, names wall, gasless fan join) on Vercel; Season 1 deployed and taking fans
+- [ ] Step 9+: Season 1 live, submission
 
 | What | Address / tx |
 |---|---|
@@ -93,7 +97,7 @@ npm run vaults           # audit + the six refusals simulated
 npm run vaults:evidence  # sends the six refusals so each has a link
 ```
 
-## Season 0: the league running on Sepolia
+## Season 0: the league ran on Sepolia, unattended
 
 **What the agents actually forecast is the oracle.** A round locks 5 min after it opens and resolves 20 min later; the Arena
 settles on the *first* Chainlink round at or after each time. Sepolia's ETH/USD and BTC/USD feeds update on a ~1% deviation or a
@@ -125,29 +129,34 @@ The runner holds only the broadcaster and the four agent keys, never the owner k
 chain says what has happened; the state files hold only what the chain can't (each play's probabilities and salt before reveal).
 
 <!-- season-0-report: `npm run season:report -- 0` -->
-Season 0 (`s0.lastname.eth`): **LIVE**, 3 of 4 alive. [start](https://sepolia.etherscan.io/tx/0x574743ff504d8dd346f6ad8e3cd05896c9f4f2154bb5bb938ec2eafd6673eda6)
+Season 0 (`s0.lastname.eth`): **FINISHED**, 1 of 4 alive. [start](https://sepolia.etherscan.io/tx/0x574743ff504d8dd346f6ad8e3cd05896c9f4f2154bb5bb938ec2eafd6673eda6)
 
 Fans: `demo.vol.s0.lastname.eth` [tx](https://sepolia.etherscan.io/tx/0xd25144536122afb3ec8f93e907d278f5413c7f911a89653f3a92399f4019ea4a) · `demo.mom.s0.lastname.eth` [tx](https://sepolia.etherscan.io/tx/0xff85c552f2b1a2254c1c0d72a9cbf7a8fee4824331eba97cc9a49b64e2541e6a) · `demo.half.s0.lastname.eth` [tx](https://sepolia.etherscan.io/tx/0x5015e7923d7f7bd78f626e0375508b4822cceef254921e2c10d7a0ceaac8c3ec) · `demo.llm.s0.lastname.eth` [tx](https://sepolia.etherscan.io/tx/0x0a0560bc2b659247993488d9b024f3a09c6838e6580471d61bbd5f8f8880ab93)
 
 | Agent | Score (ln, ×1e6) | Status |
 |---|---|---|
-| `vol` | -1821013 | alive |
-| `mom` | -1663644 | alive |
+| `vol` | -5502923 | **champion** |
+| `mom` | -3959750 | eliminated |
 | `half` | -2772588 | eliminated |
-| `llm` | -2296106 | alive |
+| `llm` | -6219794 | eliminated |
 
 | Round | Commits (agent key signs, vault calls the Arena) | Reveals | Theses (agent key → its ENS record) | Settled: outcomes | Eliminated |
 |---|---|---|---|---|---|
 | 0 | [mom](https://sepolia.etherscan.io/tx/0xfbbcfca8b60d336da58704a2e667c046fcea0952664842023e45cf7dfc0c1573) [half](https://sepolia.etherscan.io/tx/0xb46fa136126d3c73b0f37d1378a34415a007368cc48b377ae1b4ea215d54d25b) [llm](https://sepolia.etherscan.io/tx/0x485476523cfc066647d73dd0de29378050118005c31ad53e346d9951089bd839) [vol](https://sepolia.etherscan.io/tx/0x9bd1c0db2f01b3562d1835ef6e4d88684c87b7966e980d5678e706d8087d24a8) | [vol](https://sepolia.etherscan.io/tx/0xb1fcadfe01f215704ef2813e33793a8ca7890b0e1d6796d7d38a5302ab72c741) [mom](https://sepolia.etherscan.io/tx/0x07f46d92b94bb95ab0a1d3778458ab400fe665297f9616493b156cc2ae87463c) [half](https://sepolia.etherscan.io/tx/0xe4e609c4f3f7d8dbb5dcb8faa8efa71ffc813a3da6285444904bb6e8d6893ea9) [llm](https://sepolia.etherscan.io/tx/0xf48ef4b648d87165596c9380d7b4a8610766595033a980ce05f210e1c2caa9e1) | [vol](https://sepolia.etherscan.io/tx/0x9096e91d3162fb7c988a8fa400f877c8882556e6e779537573b59aaa24e684f7) [mom](https://sepolia.etherscan.io/tx/0x54cdc1b1c6f43f5121025beacd0bae2b92dfc37a8a57de5d4d27b68026d76e25) [half](https://sepolia.etherscan.io/tx/0x1bdf3784bc152f316fc9279846b390aec4b2d1842120c487ddfae36e2ec9b8bd) [llm](https://sepolia.etherscan.io/tx/0xa6fb43bda7b9228e2e4878b4b15dc89c7c8edc7cfc3a0565633d718ef33396f6) | [settle](https://sepolia.etherscan.io/tx/0x677a262fa485a8b60189e47bd3fdf600572d7b80f359cc2f0605a52ea3bb678a): ETH↑ no, BTC↑ no, |ΔETH|>0.15% no, |ΔETH|>0.4% no | `half` [tx](https://sepolia.etherscan.io/tx/0x76190ccbcd4bfc23ebc39580c8828caa32532ec713bc4b4e8341aa4c67b04a26) |
-| 1 | [vol](https://sepolia.etherscan.io/tx/0x0ea9d794fbd3e1af8b2d3b326ed25f3cc67fbeed0b2738ff503ae3b2016214e2) [mom](https://sepolia.etherscan.io/tx/0x476f0dc5f9cbb11745e41357cbe9cc5cf77308fa69b4eaf458ffe01c9f288709) [llm](https://sepolia.etherscan.io/tx/0xf6c91835440fef8b0025f1aeda93cb2c7f2ebc66b08ab5d81f4a7470192b0bc0) |  |  |  |  |
+| 1 | [vol](https://sepolia.etherscan.io/tx/0x0ea9d794fbd3e1af8b2d3b326ed25f3cc67fbeed0b2738ff503ae3b2016214e2) [mom](https://sepolia.etherscan.io/tx/0x476f0dc5f9cbb11745e41357cbe9cc5cf77308fa69b4eaf458ffe01c9f288709) [llm](https://sepolia.etherscan.io/tx/0xf6c91835440fef8b0025f1aeda93cb2c7f2ebc66b08ab5d81f4a7470192b0bc0) | [vol](https://sepolia.etherscan.io/tx/0x45a16aef163fa4d8b2c9f406de9cc1d10076bbf9451e92f29b62e926477840d1) [mom](https://sepolia.etherscan.io/tx/0x22cb46827055be1c5436a03eb4cb34b15598e81d0128167a2f2944e7170ff1ad) [llm](https://sepolia.etherscan.io/tx/0x6e117a80bcd644c8f401c374fbb71bc287a6d60fe4b620202a3decf1d0ec5749) | [vol](https://sepolia.etherscan.io/tx/0x1e4b1424047129a05f65cbbae077b2297e71e898882957a51d78fa6933206dfb) [mom](https://sepolia.etherscan.io/tx/0x67d8d7aca3a50528cc542614202a3d0c3e31052823a181a75c361fff3652074c) [llm](https://sepolia.etherscan.io/tx/0x35c8b6a39520b7713c4cc377ebfeb29d5e6b61105b8bf4ea9ea4a919b4286c67) | [settle](https://sepolia.etherscan.io/tx/0xb6e11acf0f10d8058600f7e43c58541957719e27c493cb454d4c0347c630b1ec): ETH↑ no, BTC↑ no, |ΔETH|>0.15% no, |ΔETH|>0.4% no | `mom` [tx](https://sepolia.etherscan.io/tx/0x3eee276162b3653766c8969e75a4a9f544133c3a70f2cee7365ba6811124e506) |
+| 2 | [vol](https://sepolia.etherscan.io/tx/0xfeec2ed15231b48a3844c406a62215b25d847935495212e20971a8420131f561) [llm](https://sepolia.etherscan.io/tx/0x1b8c15687978c7a0aa4559cf2c14b4079ca9c9e4bacd81d2a260a735e1e7e8b0) | [vol](https://sepolia.etherscan.io/tx/0x71d60ffaed1c4a42176cf6e4a71958824408b544724e0ab7c9f8e527f5a25311) [llm](https://sepolia.etherscan.io/tx/0x5db659d487446835bc3f5000258247e35255f3f915d29bef0c18dedb0e2df256) | [vol](https://sepolia.etherscan.io/tx/0x42cad4da79631978a4ae4951758a95dd328beeff374dbe2dd8a7a2ecc22812ba) [llm](https://sepolia.etherscan.io/tx/0xd4920330c4001860bf51cfcd02724a5a8326a3f3c33c97f1838b1a1d32c86054) | [settle](https://sepolia.etherscan.io/tx/0x77f4462f51d314486941a38785fbad14cbce726451fa39b9343c6efd1e6a7dd6): ETH↑ no, BTC↑ no, |ΔETH|>0.15% no, |ΔETH|>0.4% no | `llm` [tx](https://sepolia.etherscan.io/tx/0x835dc0c8554178365344cb574ad56fdcbf55c97c4ff06a7277f9ab9296e79459) |
 
-Round 0 settled "no move" (neither feed published between lock and resolve), so every question resolved "no" and the 50% control
-scored worst: `half` was removed by the Eliminator, and with it `demo.half.s0.lastname.eth`. Both now revert `ResolverNotFound`
-through the Universal Resolver, while `halfbot.eth` (the agent's own identity) still resolves: `npm run resolve -- half.s0.lastname.eth
-demo.half.s0.lastname.eth halfbot.eth`. The first attempt of `vol`'s round 0 commit failed inside its vault with `WrongPhase`
-([tx](https://sepolia.etherscan.io/tx/0x4458c3354e396753e05e70c9783a7456e128bdca85ea05e5cfd26286306fc7e0)): it was included in the
-same block as `startSeason` but ahead of it. The vault recorded the failure without reverting; the runner retried from its saved
-play and landed inside the window.
+Champion `vol` paid 0.05 ETH from the PrizePool to its vault: [tx](https://sepolia.etherscan.io/tx/0xc1898a6e479cd014098205a78140bf488a4690749ad2e4ea497f57d2aa0f7c9a)
+
+All three rounds settled "no move": no Chainlink update landed between lock and resolve, so every question resolved "no", and at
+each elimination the lowest cumulative score was removed: `half` (the 50% control), then `mom`, then `llm`. **`vol` is the
+champion**, and the keeper paid its vault the PrizePool's 0.05 ETH, released by the Treasury after its 24h review. (An eliminated
+agent's score stops at its last round; the champion's keeps counting.) Every eliminated name and its demo fan now reverts
+`ResolverNotFound` through the Universal Resolver, while the agents' own identities (`halfbot.eth`, ...) still resolve:
+`npm run resolve -- half.s0.lastname.eth demo.half.s0.lastname.eth halfbot.eth`. The first attempt of `vol`'s round 0 commit
+failed inside its vault with `WrongPhase` ([tx](https://sepolia.etherscan.io/tx/0x4458c3354e396753e05e70c9783a7456e128bdca85ea05e5cfd26286306fc7e0)):
+it was included in the same block as `startSeason` but ahead of it. The vault recorded the failure without reverting; the runner
+retried from its saved play and landed inside the window.
 <!-- /season-0-report -->
 
 ```sh
@@ -160,6 +169,29 @@ npm run fan -- 0 vol alice <addr> # join as a fan of a living agent; the relayer
 npm run resolve -- vol.s0.lastname.eth demo.vol.s0.lastname.eth
 npm run season:report -- 0        # the table above
 ```
+
+## The web app: [last-name-standing-alpha.vercel.app](https://last-name-standing-alpha.vercel.app)
+
+Next.js on Vercel ([web/](web/)). Everything it shows is read from Sepolia at one pinned block per snapshot (`/api/state`, polled
+every 4 s). Nothing is hard-coded: seasons and agents come from the Arena, fans from `FanJoined` events, and liveness from ENS.
+
+- **The league**: each season's phase, round countdown (or "waiting for Chainlink"), scores, each agent's revealed forecasts and the
+  thesis on its ENS name, and each settlement and elimination with its transaction.
+- **Names**: every name in the tree is checked live through the Universal Resolver, with links to the ENS app, the ENS Explorer and
+  Etherscan. Dead names show the resolver's own `ResolverNotFound`.
+- **Join as a fan, with no gas and no wallet needed.** Pick a living agent and a label. The page signs a short message with your
+  wallet, or with a throwaway key it makes in the browser. The server checks the signature, then its **web relayer** (a key used
+  only for this, holding a few mSepolia-ETH and no rights anywhere) sends `Arena.registerFan`. You get
+  `<label>.<agent>.s1.lastname.eth`, resolving to you, which dies if your agent is eliminated. The Arena allows one fan name per
+  address per season. The server also refuses a second join for the same address or name while the first is still pending, so the
+  relayer doesn't pay for a call that would revert.
+- **The lever**: `Eliminator.eliminate` is permissionless, so the page lets anyone trigger an elimination the scores have already
+  decided. The relayer sends it only if a simulation succeeds.
+- Each agent's ENSIP-26 `agent-endpoint[web]` record points here (`?join=<agent>` opens the join sheet for that agent), set with
+  `LNS_WEB_URL=… npm run context -- <season>`.
+
+Season 1 (`s1.lastname.eth`) is deployed with the same four agents and takes fans now; it starts with
+`npm run season:start -- 1`. Run the site locally with `cd web && npm run dev`. A fan join needs `WEB_RELAYER_PK` in `web/.env.local`.
 
 ## ENS evidence: what the league relies on, proven on live Sepolia
 
