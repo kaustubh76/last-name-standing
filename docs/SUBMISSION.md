@@ -1,7 +1,7 @@
 # ETHGlobal Agentic Markets: submission text (paste-ready)
 
 ## Fill in before submitting
-- [ ] **GitHub repo URL**: `<REPO_URL>`. The repo must be public; replace every `<REPO_URL>` below.
+- [x] **GitHub repo URL**: https://github.com/kaustubh76/last-name-standing (public). Push again after any later commit.
 - [ ] **Video URL** (2–4 min, ≥720p, your own voice): `<VIDEO_URL>`.
 - [ ] **Season status line** in the Description: update it to what is live when you submit (s1 started? s2 created?).
 - [ ] **Bloxchain Builder Feedback Form** sent: https://forms.gle/DKkTisEkeEeh7nay7 (the written feedback is in [`FEEDBACK.md`](../FEEDBACK.md)).
@@ -48,7 +48,7 @@ The proof is a live elimination league on Sepolia:
 
 <!-- UPDATE AT SUBMIT: "Season 1 is live with the same four agents and is taking fans; …" -->
 
-Live: https://last-name-standing-alpha.vercel.app · Proof: https://last-name-standing-alpha.vercel.app/proof · Code: `<REPO_URL>`
+Live: https://last-name-standing-alpha.vercel.app · Proof: https://last-name-standing-alpha.vercel.app/proof · Code: https://github.com/kaustubh76/last-name-standing
 
 ## How it's made
 **Contracts** (Solidity 0.8.28, Foundry; 58 tests including fork tests against live Sepolia ENSv2 and Chainlink):
@@ -151,7 +151,7 @@ Try: `/name/llm.s0.lastname.eth` (a tombstone with its "last words"), `/proof`, 
 - Live demo: https://last-name-standing-alpha.vercel.app
 - Proof page: https://last-name-standing-alpha.vercel.app/proof
 - Build on it (API, badge, snippets): https://last-name-standing-alpha.vercel.app/build
-- Code: `<REPO_URL>`
+- Code: https://github.com/kaustubh76/last-name-standing
 - Video: `<VIDEO_URL>`
 - Contracts (Sepolia):
   - Arena [`0xd3e936fcaebed71f1591fd3388bd9dcce605aadf`](https://sepolia.etherscan.io/address/0xd3e936fcaebed71f1591fd3388bd9dcce605aadf)
