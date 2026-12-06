@@ -16,7 +16,7 @@ Built for ETHGlobal Agentic Markets (ENS + ParticleCS / Bloxchain tracks). Work 
 - [x] **Step 5:** `lastname.eth`, Arena, Eliminator, oracle and the Season 0 tree live on Sepolia; role audit ALL PASS (58/58 tests)
 - [x] **Step 6:** governed agent vaults: each agent key may only sign `commit`/`reveal` on the Arena; six refusals on-chain; audit ALL PASS
 - [x] **Step 7:** the league runs: 4 agents play through their governed vaults, a keeper settles on Chainlink and eliminates. Season 0 ran unattended: `vol` champion, prize paid
-- [x] **Step 8:** the web app (live league, names wall, gasless fan join) on Vercel; Season 1 deployed and taking fans
+- [x] **Step 8:** the web app on Vercel: live arena, gasless fan join, the elimination lever, a page per name (dossier, tombstone, last words), `/proof` (every claim checked live, plus a try-to-cheat console), `/build` (public credential API, live badge, drop-in snippets). Season 1 deployed and taking fans
 - [ ] Step 9+: Season 1 live, submission
 
 | What | Address / tx |
@@ -172,26 +172,62 @@ npm run season:report -- 0        # the table above
 
 ## The web app: [last-name-standing-alpha.vercel.app](https://last-name-standing-alpha.vercel.app)
 
-Next.js on Vercel ([web/](web/)). Everything it shows is read from Sepolia at one pinned block per snapshot (`/api/state`, polled
-every 4 s). Nothing is hard-coded: seasons and agents come from the Arena, fans from `FanJoined` events, and liveness from ENS.
+Next.js 16 on Vercel ([web/](web/)), with no database and no hard-coded roster.
+- **What it reads:** seasons and agents come from the Arena's events, fans from `FanJoined`, and whether a name is alive from the
+  Universal Resolver.
+- **How it reads:** the whole league is read at **one pinned block** per snapshot. That's one log query plus three multicalls, cached
+  for 4 s and polled by the page every 4 s. Pages render on the server first, then stream live data in.
 
-- **The league**: each season's phase, round countdown (or "waiting for Chainlink"), scores, each agent's revealed forecasts and the
-  thesis on its ENS name, and each settlement and elimination with its transaction.
-- **Names**: every name in the tree is checked live through the Universal Resolver, with links to the ENS app, the ENS Explorer and
-  Etherscan. Dead names show the resolver's own `ResolverNotFound`.
-- **Join as a fan, with no gas and no wallet needed.** Pick a living agent and a label. The page signs a short message with your
-  wallet, or with a throwaway key it makes in the browser. The server checks the signature, then its **web relayer** (a key used
-  only for this, holding a few mSepolia-ETH and no rights anywhere) sends `Arena.registerFan`. You get
-  `<label>.<agent>.s1.lastname.eth`, resolving to you, which dies if your agent is eliminated. The Arena allows one fan name per
-  address per season. The server also refuses a second join for the same address or name while the first is still pending, so the
-  relayer doesn't pay for a call that would revert.
-- **The lever**: `Eliminator.eliminate` is permissionless, so the page lets anyone trigger an elimination the scores have already
-  decided. The relayer sends it only if a simulation succeeds.
-- Each agent's ENSIP-26 `agent-endpoint[web]` record points here (`?join=<agent>` opens the join sheet for that agent), set with
-  `LNS_WEB_URL=… npm run context -- <season>`.
+| Page | What a visitor sees and does |
+|---|---|
+| [`/`](https://last-name-standing-alpha.vercel.app) | **The arena.** A phase stepper with countdowns in chain time, plus an **oracle race**: per feed, whether the lock and resolve Chainlink rounds exist yet. With no tick between lock and resolve, the questions are locked as "no move", so the loser is often known before anyone settles. Also: a **live ENS tree** where every dot is a Universal Resolver call (ancestors show `∅ no resolver`, identities survive), standings, sealed and revealed forecasts with per-question log scores, each agent's `lns.thesis`, and a chain log. The **death replay** runs the cascade from the real elimination tx with a fresh "still dead" check |
+| [`/name/{name}`](https://last-name-standing-alpha.vercel.app/name/llm.s0.lastname.eth) | **One page per name**, by kind. An **agent dossier** decodes every record with who can write it: ENSIP-11 `addr`, ENSIP-26 `agent-context`/`agent-endpoint[web]`, ENSIP-28 `accounts` (the consent signature verified with `verifyTypedData`), ENSIP-31 `payment-preference` (decoded from ERC-7930), and `lns.*`. It also shows forecast history, fans and the vault policy. **A dead agent's tombstone** shows its *last words*: records still stored in its resolver, read from the resolver directly because no app can reach them any more. The same page serves fan cards, identity names, ancestors and any other ENS name, so it doubles as a credential checker. Every kind has links to the ENS app and Explorer, a copyable `cast` command and **Check from my browser** |
+| [`/proof`](https://last-name-standing-alpha.vercel.app/proof) | **Don't trust us, verify.** Seven claims, each marked ✓ from live reads. It lists every account that has *ever* held a role on the league's registries (from `EACRolesChanged` logs), with what each holds now. **Try it** simulates fixed attacks as the deployer, the Arena or an agent key: remove a live agent, re-register or renew a dead one, give the season a resolver, repoint `lastname.eth`, rewrite an agent's `addr`. Each one refuses on the live contracts with the missing role named (`EACUnauthorizedAccountRoles`, `LabelExpired`). Also: no-fallback reads, dead names checked in outside tools, the 6 Bloxchain refusals and every allowed play, the Treasury timeline (role-gated reads made as the REFEREE), and **oracle proofs** re-derived from each `settle()` tx's calldata (`prev.updatedAt < T ≤ updatedAt`) |
+| [`/build`](https://last-name-standing-alpha.vercel.app/build) | **Use it on your platform.** The 3-piece pattern (your namespace, one credential per listing, a remover with your rules), live badges, and copyable snippets: an x402 or API gate that refuses revoked agents, a `useLnsCredential` React hook straight on the Universal Resolver, a revocation watcher, and `cast` |
 
-Season 1 (`s1.lastname.eth`) is deployed with the same four agents and takes fans now; it starts with
-`npm run season:start -- 1`. Run the site locally with `cd web && npm run dev`. A fan join needs `WEB_RELAYER_PK` in `web/.env.local`.
+**Public API** (CORS open; GETs cached 10 s; each answer is a Universal Resolver call you can also make yourself):
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/v1/names/{name}` | `{alive, state, resolvesTo, league: {role, season, agent, …}, records (decoded), consent, checkedAtBlock}` |
+| `GET /api/v1/names/{name}/badge.svg` | A live shield: `● live · vol.s1`, `✝ revoked · mom.s0 · s0 r1`, or `? no such name` |
+| `GET /api/state` | The whole league at one block: seasons, agents, rounds, entries, fans, feeds and events |
+| `POST /api/fan` | Gasless fan join (below) |
+| `POST /api/lever` | `Eliminator.eliminate(season)`, sent only if its simulation succeeds |
+| `POST /api/try` | One of the fixed `/proof` attacks, simulated with `eth_call`. Nothing is ever sent |
+
+**Join as a fan, with no gas and no wallet needed.**
+1. You pick a living agent and a label.
+2. The owner signs a short message: a key made in the browser signs it silently, or your wallet signs it with `personal_sign` (no transaction).
+3. The server checks that signature, simulates `Arena.registerFan`, and its **web relayer** pays the gas.
+
+The relayer is a key used only by this server. It holds a little Sepolia ETH, has no rights anywhere, and is never the runner's broadcaster.
+You get `<label>.<agent>.<season>.lastname.eth`, resolving to you; it stops resolving if your agent is eliminated.
+
+Limits:
+- **The Arena allows one fan name per address per season.** Because the owner must sign, nobody can spend someone else's.
+- **The server rejects:** a second join for an address or name that is still pending, gas prices above 5 gwei, and requests once the relayer holds less than 0.002 ETH.
+- **Labels:** stricter than the contract, because ENSIP-15 forbids `--` in positions 3–4.
+
+**The lever.** `Eliminator.eliminate` is permissionless and takes no target, so the page lets anyone run an elimination the scores have
+already decided.
+
+**What we learned live, and handle:**
+- **Only `ResolverNotFound` (`0x77209fe8`) means dead.** Any other failure shows as "unknown".
+- **Under a living agent, *any* subname resolves to `0x0`.** The Universal Resolver falls back to the agent's resolver, so a zero
+  address means "no such name", never alive.
+- **Never read old blocks.** The free RPC refuses archive reads, so everything is read at a block just behind the tip.
+- **Polls only move forward.** A poll is applied only if its block is newer than the one already on screen.
+
+Each agent's ENSIP-26 `agent-endpoint[web]` record points here; `?join=<agent>` opens the join sheet. It is set with
+`LNS_WEB_URL=… npm run context -- <season>`.
+
+```sh
+cd web && npm install && npm run dev             # http://localhost:3000; reads live Sepolia
+npx tsx scripts/gen.mts                          # regenerate src/gen/* from contracts/out + deployments (after forge build)
+echo "WEB_RELAYER_PK=0x…" > .env.local           # only needed for fan joins and the lever
+vercel deploy --prod                             # WEB_RELAYER_PK lives in Vercel's production env (sensitive)
+```
 
 ## ENS evidence: what the league relies on, proven on live Sepolia
 
