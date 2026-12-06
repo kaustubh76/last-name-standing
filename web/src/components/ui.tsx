@@ -124,9 +124,9 @@ export function Copy({ text, label = "copy" }: { text: string; label?: string })
 
 export function Panel({ title, right, children, className = "" }: { title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 rounded-xl border border-line bg-panel/80 backdrop-blur ${className}`}>
+    <section className={`min-w-0 rounded-2xl border border-white/[0.07] bg-panel/60 shadow-[inset_0_1px_0_#ffffff0a,0_20px_50px_-30px_#000] backdrop-blur-xl ${className}`}>
       {(title || right) && (
-        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-2.5">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/[0.06] px-4 py-2.5">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{title}</h2>
           <div className="min-w-0 text-xs text-muted">{right}</div>
         </header>

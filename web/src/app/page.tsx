@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Arena } from "@/components/Arena";
+import { Landing } from "@/components/Landing";
+import { SiteHeader } from "@/components/Site";
 import { getSnapshot } from "@/lib/snapshot";
 
 export default function Page() {
@@ -21,14 +23,14 @@ async function Live() {
   }
 }
 
+/** Painted instantly from the static shell, while the chain read streams in. */
 function Shell({ error }: { error?: string }) {
   return (
-    <div className="mx-auto w-full max-w-7xl px-6 py-24">
-      <div className="font-mono text-sm tracking-[0.3em] text-ink">LAST NAME STANDING</div>
-      <h1 className="mt-6 text-4xl font-semibold tracking-tight">
-        Lose the round, <span className="text-dead/90">lose the name.</span>
-      </h1>
-      <p className="mt-4 text-muted">{error ? `Chain read failed: ${error}. Retrying on reload.` : "Reading the league from Sepolia…"}</p>
+    <div className="w-full">
+      <SiteHeader wide />
+      <div className="mx-auto w-full max-w-7xl overflow-x-clip px-4 pb-16 sm:px-6">
+        <Landing pill={error ? "Chain read failed · reload to retry" : undefined} />
+      </div>
     </div>
   );
 }

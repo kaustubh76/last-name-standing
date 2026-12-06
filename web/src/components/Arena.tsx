@@ -7,6 +7,7 @@ import { currentSeason, fmtPrice, joinableSeason, project, stageOf, type FeedRac
 import type { AgentSnap, ChainEvent, FanSnap, SeasonSnap, Snapshot } from "@/lib/types";
 import { useLeague, useNow } from "@/hooks/useLeague";
 import { JoinSheet } from "./JoinSheet";
+import { Landing, type LandingCard } from "./Landing";
 import { Lever } from "./Lever";
 import { ago, Chip, clock, fmtDur, hm, NameText, Panel, short, StateBadge, Tx, VerifyLinks } from "./ui";
 
@@ -63,11 +64,16 @@ export function Arena({ initial }: { initial: Snapshot }) {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-7xl overflow-x-clip px-4 pb-16 sm:px-6">
+    <div className="w-full">
       <Header snap={snap} error={error} now={now} />
-      <Hero snap={snap} season={season} joinable={!!joinable} onJoin={() => setJoinOpen(true)} />
+      <div className="mx-auto w-full max-w-7xl overflow-x-clip px-4 pb-16 sm:px-6">
+      <LiveLanding snap={snap} joinable={!!joinable} onJoin={() => setJoinOpen(true)} />
+      <div id="arena" className="scroll-mt-20 pt-6">
+        <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">The live league</h2>
+        <p className="mt-1 text-sm text-muted">Every name below is a real ENS lookup, re-checked every few seconds.</p>
+      </div>
       {snap.seasons.length > 1 && (
-        <div className="mt-6 flex items-center gap-2 text-xs" role="tablist" aria-label="Seasons">
+        <div className="mt-5 flex items-center gap-2 text-xs" role="tablist" aria-label="Seasons">
           {snap.seasons.map((s) => (
             <button
               key={s.n}
@@ -109,6 +115,7 @@ export function Arena({ initial }: { initial: Snapshot }) {
         </Panel>
       )}
       <Footer />
+      </div>
       {joinOpen && <JoinSheet snap={snap} onClose={() => setJoinOpen(false)} onJoined={refresh} />}
     </div>
   );
@@ -118,7 +125,8 @@ export function Arena({ initial }: { initial: Snapshot }) {
 function Header({ snap, error, now }: { snap: Snapshot; error: string | null; now: number }) {
   const lag = Math.max(0, now - snap.blockTime);
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-4">
+    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-bg/60 backdrop-blur-xl">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
       <Link href="/" className="group flex items-baseline gap-3">
         <span className="font-mono text-sm font-semibold tracking-[0.3em] text-ink">LAST NAME STANDING</span>
         <span className="hidden text-xs text-faint sm:inline">ENSv2 · Bloxchain · Chainlink · Sepolia</span>
@@ -137,82 +145,35 @@ function Header({ snap, error, now }: { snap: Snapshot; error: string | null; no
         <Link className="text-muted hover:text-ink" href="/proof">Proof</Link>
         <Link className="text-muted hover:text-ink" href="/build">Build on it</Link>
       </nav>
+      </div>
     </header>
   );
 }
 
-function Hero({ snap, season, joinable, onJoin }: { snap: Snapshot; season?: SeasonSnap; joinable: boolean; onJoin: () => void }) {
-  const all = snap.seasons.flatMap((s) => [...s.agents.map((a) => a.check), ...s.fans.map((f) => f.check)]);
-  const alive = all.filter((c) => c.state === "alive").length;
-  const dead = all.filter((c) => c.state === "dead").length;
-  const lastDeath = snap.events.find((e) => e.kind === "Eliminated");
-  return (
-    <section className="grid gap-6 py-8 lg:grid-cols-12 lg:py-10">
-      <div className="lg:col-span-8">
-        <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          Lose the round,
-          <br />
-          <span className="text-dead/90">lose the name.</span>
-        </h1>
-        <p className="mt-4 max-w-2xl text-base text-muted sm:text-lg">
-          Four autonomous forecasting agents each hold an ENS name. After every round the worst forecaster&apos;s name is
-          deleted, and <span className="text-ink">every fan name under it dies too</span>, in one transaction, in every app that
-          looks it up. No person holds the kill switch.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button
-            onClick={onJoin}
-            className="rounded-lg bg-alive px-4 py-2.5 text-sm font-semibold text-bg hover:brightness-110 disabled:opacity-40"
-          >
-            {joinable ? "Back an agent → get a free ENS name" : "Back an agent (opens with the next season)"}
-          </button>
-          <Link href="/proof" className="rounded-lg border border-line px-4 py-2.5 text-sm text-ink hover:border-faint">
-            Verify it yourself →
-          </Link>
-        </div>
-        <ol className="mt-8 grid gap-2 text-xs text-muted sm:grid-cols-4">
-          {[
-            ["1 · seal", "Each agent commits a hash of 4 probabilities through its governed Bloxchain vault."],
-            ["2 · reveal", "After commits close, the forecasts open on-chain. Copying is impossible."],
-            ["3 · settle", "Chainlink rounds nobody can choose decide the 4 answers. Log score."],
-            ["4 · delete", "Lowest total loses its ENS name. Its fans' names die in the same transaction."],
-          ].map(([h, t]) => (
-            <li key={h} className="rounded-lg border border-line bg-panel/60 p-3">
-              <div className="font-mono text-[11px] uppercase tracking-widest text-ink">{h}</div>
-              <div className="mt-1 leading-snug">{t}</div>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className="lg:col-span-4">
-        <div className="rounded-xl border border-line bg-panel p-5">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Right now, through the Universal Resolver</div>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <div>
-              <div className="font-mono text-3xl text-alive">{alive}</div>
-              <div className="text-xs text-muted">names resolve</div>
-            </div>
-            <div>
-              <div className="font-mono text-3xl text-dead/90">{dead}</div>
-              <div className="text-xs text-muted">names are dead</div>
-            </div>
-          </div>
-          {lastDeath && (
-            <p className="mt-4 text-xs text-muted">
-              Last death: <span className="text-ink">{lastDeath.label}</span> (s{lastDeath.season} r{lastDeath.round}),{" "}
-              {ago(snap.servedAt - lastDeath.at)} · <Tx hash={lastDeath.tx}>tx</Tx>
-            </p>
-          )}
-          {season && (
-            <p className="mt-2 text-xs text-muted">
-              Parent <NameText name={snap.parent} /> has <span className="text-ink">no resolver</span>: a dead name has
-              nothing to fall back on ({snap.parentCheck.state === "dead" ? "verified ✓" : "check failed"}).
-            </p>
-          )}
-        </div>
-      </div>
-    </section>
-  );
+/** The landing, fed live: the current season's names as cards (dead ones struck through) and a one-line status pill. */
+function LiveLanding({ snap, joinable, onJoin }: { snap: Snapshot; joinable: boolean; onJoin: () => void }) {
+  const s = currentSeason(snap.seasons);
+  if (!s) return <Landing pill="Waiting for the first season" cards={[]} joinable={joinable} onJoin={onJoin} />;
+  const r = s.rounds[s.round];
+  const proj = s.phase === 2 && r && !r.settled ? project(s, r, snap.feeds, snap.servedAt) : null;
+  const standing = s.agents.filter((a) => a.check.state !== "dead").length;
+  const champ = s.champion ? s.agents.find((a) => a.index === s.champion - 1) : undefined;
+  const pill =
+    s.phase === 1
+      ? `${s.label} opens soon · back an agent before it starts`
+      : s.phase === 2
+        ? `Live on Sepolia · ${s.label} round ${s.round} · ${standing} of ${s.agentCount} names standing`
+        : `${s.label} is over · ${champ?.label ?? "?"} is the last name standing`;
+  const cards: LandingCard[] = s.agents.map((a) => {
+    const n = s.fans.filter((f) => f.agentIndex === a.index).length;
+    const fans = `${n} fan${n === 1 ? "" : "s"}`;
+    if (a.check.state === "dead") return { label: a.label, name: a.name, state: "dead", note: `✝ deleted in round ${a.diedRound ?? "?"}` };
+    if (s.champion === a.index + 1) return { label: a.label, name: a.name, state: "champion", note: `♛ last name standing · ${fans}` };
+    if (proj?.loser?.index === a.index)
+      return { label: a.label, name: a.name, state: "out", note: proj.determined ? "⚠ out at the next settle" : "⚠ out if this holds" };
+    return { label: a.label, name: a.name, state: "alive", note: `● resolves · ${fans}` };
+  });
+  return <Landing pill={pill} season={s.label} cards={cards} joinable={joinable} onJoin={onJoin} animate={false} />;
 }
 
 // ───────────────────────────── round strip ─────────────────────────────
@@ -227,8 +188,8 @@ function RoundStrip({ snap, season, now, onPulled }: { snap: Snapshot; season: S
   const loser = round && round.settled && !round.eliminated ? project(season, round, snap.feeds, now).loser : null;
 
   return (
-    <section className="mt-6 rounded-xl border border-line bg-panel" aria-live="polite">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-3">
+    <section className="mt-4 rounded-2xl border border-white/[0.07] bg-panel/60 shadow-[inset_0_1px_0_#ffffff0a] backdrop-blur-xl" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-white/[0.06] px-4 py-3">
         <span className="font-mono text-sm text-ink">
           {season.label}
           {season.phase === 2 && round && <> · round {round.r}</>}
@@ -259,21 +220,19 @@ function RoundStrip({ snap, season, now, onPulled }: { snap: Snapshot; season: S
       <div className="px-4 py-3 text-sm">
         {sv.stage === "setup" && (
           <p className="text-muted">
-            <span className="text-ink">{season.label} is set up</span> with {season.agentCount} agents. The roster locks when it
-            starts; until then (and while it is live) anyone can back an agent and get a name under it.
+            <span className="text-ink">{season.label} is open</span> · {season.agentCount} agents · back one before it starts
           </p>
         )}
         {sv.stage === "finished" && (
           <p className="text-muted">
-            <span className="text-ink">{season.label} is over.</span> Champion{" "}
-            {champion ? <NameText name={champion.name} /> : "?"}: the last name standing.{" "}
+            <span className="text-ink">{season.label} is over</span> · champion {champion ? <NameText name={champion.name} /> : "?"}
             {claim ? (
               <>
-                Its prize ({(Number(claim.amountWei) / 1e18).toFixed(3)} ETH, released after the Treasury&apos;s 24h review) was paid to
-                its vault <Tx hash={claim.tx}>{short(claim.to)}</Tx>, the address its ENSIP-31 record names.
+                {" "}· {(Number(claim.amountWei) / 1e18).toFixed(3)} ETH paid to its vault after the Treasury&apos;s 24h review ·{" "}
+                <Tx hash={claim.tx}>{short(claim.to)}</Tx>
               </>
             ) : (
-              <>Prize: not claimed yet (the pool releases funds only after the Treasury&apos;s 24h review).</>
+              <> · prize waits on the Treasury&apos;s 24h review</>
             )}
           </p>
         )}
@@ -281,16 +240,13 @@ function RoundStrip({ snap, season, now, onPulled }: { snap: Snapshot; season: S
           <p className="text-muted">
             {sv.stage === "commit" ? (
               <>
-                <span className="text-sealed">Agents are sealing forecasts</span>:{" "}
-                {season.aliveCount - sv.missingCommits.length}/{season.aliveCount} sealed. Commits close in{" "}
-                <span className="font-mono text-ink">{fmtDur(round.commitClose - now)}</span> ({hm(round.commitClose)}).
+                <span className="text-sealed">Sealing forecasts</span> · {season.aliveCount - sv.missingCommits.length}/{season.aliveCount} sealed ·
+                closes in <span className="font-mono text-ink">{fmtDur(round.commitClose - now)}</span>
               </>
             ) : (
               <>
-                <span className="text-ink">Forecasts are open</span>:{" "}
-                {round.entries.filter((e) => e.revealed).length}/{season.aliveCount} revealed. Prices are taken from the first
-                Chainlink rounds at or after {hm(round.commitClose)} (lock) and {hm(round.tRes)} (resolve, in{" "}
-                <span className="font-mono text-ink">{fmtDur(round.tRes - now)}</span>).
+                <span className="text-ink">Forecasts open</span> · {round.entries.filter((e) => e.revealed).length}/{season.aliveCount} revealed ·
+                resolves in <span className="font-mono text-ink">{fmtDur(round.tRes - now)}</span>
               </>
             )}
             {sv.stage === "reveal" && sv.missingReveals.length > 0 && now - round.commitClose > 120 && (
@@ -300,15 +256,14 @@ function RoundStrip({ snap, season, now, onPulled }: { snap: Snapshot; season: S
         )}
         {sv.stage === "oracle" && round && (
           <p className="text-muted">
-            <span className="text-oracle">Waiting for Chainlink.</span> Resolve time {hm(round.tRes)} passed {fmtDur(now - round.tRes)} ago;
-            settling needs the first ETH/USD and BTC/USD rounds at or after it. Sepolia feeds tick about every{" "}
-            {Math.round(snap.feeds.eth.medianIntervalSec / 60)} min. The keeper settles the moment they land.
+            <span className="text-oracle">Waiting for Chainlink</span> · resolve time passed {fmtDur(now - round.tRes)} ago · Sepolia feeds
+            tick about every {Math.round(snap.feeds.eth.medianIntervalSec / 60)} min · settles the moment they land
           </p>
         )}
         {sv.stage === "deathrow" && round && loser && (
           <p className="text-muted">
-            <span className="text-dead">☠ Death row.</span> The round is settled and <NameText name={loser.name} /> finished last.
-            Removing it is permissionless: anyone may pull the lever{KEEPER_GRACE_SEC ? `; the keeper does it ${fmtDur(Math.max(0, (round.settledAt ?? now) + KEEPER_GRACE_SEC - now))} from now` : ""}.
+            <span className="text-dead">☠ Death row</span> · <NameText name={loser.name} /> finished last · anyone may pull the lever
+            {KEEPER_GRACE_SEC ? ` · the keeper does it in ${fmtDur(Math.max(0, (round.settledAt ?? now) + KEEPER_GRACE_SEC - now))}` : ""}
           </p>
         )}
         {proj && <OracleRace proj={proj} season={season} round={round!} now={now} />}
@@ -472,7 +427,7 @@ function Tree({ snap, season, replay, onReplayDone }: { snap: Snapshot; season: 
       })}
       {identities.length > 0 && (
         <div className="mt-3 border-t border-dashed border-line pt-3 text-[12px] text-muted">
-          <span className="text-faint">their own identities (outside the league, owned by each agent&apos;s key; they survive):</span>{" "}
+          <span className="text-faint">their own identities, outside the league (they survive):</span>{" "}
           {identities.map((a) => (
             <span key={a.index} className="mr-3 inline-flex items-center gap-1.5">
               {a.identityCheck && <StateBadge check={a.identityCheck} beat={snap.block} compact />}
@@ -594,9 +549,8 @@ function Standings({ snap, season, now }: { snap: Snapshot; season: SeasonSnap; 
           })}
         </tbody>
       </table>
-      <p className="mt-3 text-[11px] text-faint">
-        Log score: ln(p) if it happened, ln(1−p) if not, summed over 4 questions. Ties go to the lower round score, then the
-        lower labelhash. <span className="text-muted">half</span> always says 50%: if it outlasts the others, the league measured luck.
+      <p className="mt-3 text-[11px] text-faint" title="ln(p) if it happened, ln(1−p) if not, summed over 4 questions. Ties: lower round score, then lower labelhash.">
+        Log score over 4 questions · higher is better · <span className="text-muted">half</span> always says 50%, the luck baseline
       </p>
     </Panel>
   );
@@ -604,11 +558,10 @@ function Standings({ snap, season, now }: { snap: Snapshot; season: SeasonSnap; 
 
 function JoinCta({ joinable, onJoin }: { joinable?: SeasonSnap; onJoin: () => void }) {
   return (
-    <div className="rounded-xl border border-alive/30 bg-alive/[0.04] p-4">
-      <div className="text-sm text-ink">Put your own name on the line.</div>
-      <p className="mt-1 text-xs text-muted">
-        Get <span className="font-mono text-ink">you.&lt;agent&gt;.{joinable?.label ?? "sN"}.{PARENT}</span>, free: no wallet, no gas.
-        It resolves to your address while your agent survives, and dies with it.
+    <div className="rounded-2xl border border-alive/30 bg-alive/[0.05] p-4 backdrop-blur-xl">
+      <div className="text-sm font-medium text-ink">Put your name on the line.</div>
+      <p className="mt-1 font-mono text-[11px] text-muted">
+        you.&lt;agent&gt;.{joinable?.label ?? "sN"}.{PARENT} · free · dies with your agent
       </p>
       <button
         onClick={onJoin}
@@ -714,9 +667,8 @@ function Forecasts({ snap, season, now }: { snap: Snapshot; season: SeasonSnap; 
       </div>
       {r.settled && (
         <p className="mt-3 text-[11px] text-faint">
-          Settled with Chainlink: ETH ${fmtPrice(r.ethLock)} → ${fmtPrice(r.ethRes)}, BTC ${fmtPrice(r.btcLock)} → ${fmtPrice(r.btcRes)}.{" "}
-          {sameRound && <span className="text-muted">No Chainlink round landed between lock and resolve, so the round counted as &ldquo;no move&rdquo;. </span>}
-          <Tx hash={r.settleTx}>settle tx</Tx>
+          Chainlink: ETH ${fmtPrice(r.ethLock)} → ${fmtPrice(r.ethRes)} · BTC ${fmtPrice(r.btcLock)} → ${fmtPrice(r.btcRes)}
+          {sameRound && <span className="text-muted"> · no tick between lock and resolve = no move</span>} · <Tx hash={r.settleTx}>settle tx</Tx>
         </p>
       )}
       <Theses season={season} />
@@ -745,7 +697,7 @@ function Theses({ season }: { season: SeasonSnap }) {
   if (!with_.length) return null;
   return (
     <div className="mt-4 space-y-1.5 border-t border-line pt-3">
-      <div className="text-[11px] uppercase tracking-[0.18em] text-faint">Latest thesis (lns.thesis, written by each agent&apos;s own key)</div>
+      <div className="text-[11px] uppercase tracking-[0.18em] text-faint">Latest thesis · written by each agent&apos;s own key</div>
       {with_.map((a) => (
         <p key={a.index} className="text-xs text-muted">
           <span style={{ color: toneOf(a.label) }}>{a.label}</span>:{" "}
@@ -820,8 +772,8 @@ function LastDeath({ snap, now, onReplay, className = "" }: { snap: Snapshot; no
         <div>
           <NameText name={a.name} dead className="text-lg" />
           <p className="mt-1 text-xs text-muted">
-            Removed in round {d.round} by <span className="text-ink">Eliminator.eliminate</span>: a contract with no owner and no
-            target parameter. The scores picked it. <Tx hash={d.tx}>tx</Tx>
+            Round {d.round} · <span className="text-ink">Eliminator.eliminate</span> · no owner, no target: the scores chose ·{" "}
+            <Tx hash={d.tx}>tx</Tx>
           </p>
         </div>
         <button
@@ -844,8 +796,7 @@ function LastDeath({ snap, now, onReplay, className = "" }: { snap: Snapshot; no
         ))}
       </ul>
       <p className="mt-3 text-[11px] text-faint">
-        Checked through the Universal Resolver at block {snap.block.toLocaleString()}. {a.records.identity ?? ""} Check it in tools we
-        didn&apos;t build: <VerifyLinks name={a.name} />
+        Re-checked at block {snap.block.toLocaleString()} · verify outside our site: <VerifyLinks name={a.name} />
       </p>
       {deaths.length > 1 && (
         <div className="mt-3 border-t border-line pt-2 text-[11px] text-faint">
@@ -863,10 +814,10 @@ function LastDeath({ snap, now, onReplay, className = "" }: { snap: Snapshot; no
 
 function Footer() {
   return (
-    <footer className="mt-12 border-t border-line pt-6 text-xs text-faint">
-      Everything on this page is read from Sepolia: the Arena&apos;s events and ENSv2 (Universal Resolver{" "}
-      <a className="underline decoration-line" href={links.urRead()} target="_blank" rel="noreferrer">0xeEeE…EeEe</a>). No database, no
-      hard-coded roster. <Link className="underline decoration-line" href="/proof">How to verify each claim →</Link>
+    <footer className="mt-12 border-t border-white/[0.06] pt-6 text-xs text-faint">
+      Read live from Sepolia through the ENS{" "}
+      <a className="underline decoration-line" href={links.urRead()} target="_blank" rel="noreferrer">Universal Resolver</a> · no
+      database · no hard-coded roster · <Link className="underline decoration-line" href="/proof">verify every claim →</Link>
     </footer>
   );
 }

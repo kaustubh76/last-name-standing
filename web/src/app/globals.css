@@ -2,13 +2,13 @@
 
 /* "arena noir": state is never colour alone (icons + words carry it too) */
 @theme inline {
-  --color-bg: #09090b;
-  --color-panel: #111114;
-  --color-panel2: #18181b;
-  --color-line: #27272a;
-  --color-ink: #ededed;
-  --color-muted: #a1a1aa;
-  --color-faint: #71717a;
+  --color-bg: #05070c;
+  --color-panel: #0b0f17;
+  --color-panel2: #111724;
+  --color-line: #1d2431;
+  --color-ink: #eef1f6;
+  --color-muted: #9ba3b4;
+  --color-faint: #687184;
   --color-alive: #3df58f;
   --color-dead: #ff4d4d;
   --color-sealed: #f5b83d;
@@ -17,31 +17,59 @@
   --font-mono: var(--font-geist-mono);
 }
 
-html { background: #09090b; color-scheme: dark; }
-body { background: #09090b; color: #ededed; font-family: var(--font-geist-sans), system-ui, sans-serif; }
+html { background: #05070c; color-scheme: dark; scroll-behavior: smooth; }
+body { background: transparent; color: #eef1f6; font-family: var(--font-geist-sans), system-ui, sans-serif; }
 ::selection { background: #3df58f33; }
 a { text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid #4d8dff; outline-offset: 2px; border-radius: 4px; }
 
-.grain { background-image: radial-gradient(ellipse at top, #3df58f0d, transparent 55%), radial-gradient(ellipse at 80% 0%, #4d8dff0d, transparent 50%); }
+/* the stage: slow aurora (alive green, oracle blue, death red) over a fading grid */
+.stage::before {
+  content: ""; position: fixed; inset: -15%; z-index: -2; pointer-events: none; will-change: transform;
+  background:
+    radial-gradient(38% 32% at 18% 12%, #3df58f24, transparent 70%),
+    radial-gradient(34% 30% at 84% 6%, #4d8dff2b, transparent 70%),
+    radial-gradient(30% 28% at 72% 78%, #ff4d4d1a, transparent 70%),
+    radial-gradient(42% 36% at 28% 88%, #7c5cff17, transparent 70%);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.stage::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(#ffffff07 1px, transparent 1px), linear-gradient(90deg, #ffffff07 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 25%, transparent 78%);
+}
+@keyframes drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(3%, 2%, 0) scale(1.06); }
+  100% { transform: translate3d(-3%, 1%, 0) scale(1.02); }
+}
+
+.ink-gradient { background: linear-gradient(180deg, #ffffff 30%, #aeb7c8); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* heartbeat: one beat per fresh Universal Resolver check (key changes on each snapshot) */
 @keyframes beat { 0% { box-shadow: 0 0 0 0 #3df58fb0; } 70% { box-shadow: 0 0 0 7px #3df58f00; } 100% { box-shadow: 0 0 0 0 #3df58f00; } }
 .pulse { animation: beat 1.4s ease-out 1; }
 
-@keyframes flash { 0% { background: #ff4d4d; color: #09090b; } 100% { background: transparent; } }
+@keyframes flash { 0% { background: #ff4d4d; color: #05070c; } 100% { background: transparent; } }
 @keyframes strike { from { background-size: 0% 1.5px; } to { background-size: 100% 1.5px; } }
 @keyframes flat { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes glow { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes breathe { 0%,100% { box-shadow: 0 0 0 0 #3df58f00, 0 0 22px -10px #3df58f66; } 50% { box-shadow: 0 0 0 0 #3df58f00, 0 0 34px -8px #3df58f99; } }
+@keyframes doomed { 0%,100% { box-shadow: 0 0 22px -10px #ff4d4d66; } 50% { box-shadow: 0 0 36px -6px #ff4d4daa; } }
 
 .dying { animation: flash .9s ease-out both; }
 .struck { background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 55%; background-size: 100% 1.5px; }
 .striking { animation: strike .5s ease-out both; }
 .flatline { transform-origin: left; animation: flat .7s ease-in both; }
 .rise { animation: rise .35s ease-out both; }
+.rise-slow { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
 .glow { animation: glow 2.2s ease-in-out infinite; }
+.breathe { animation: breathe 3.4s ease-in-out infinite; }
+.doomed { animation: doomed 1.6s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pulse, .dying, .striking, .flatline, .rise, .glow { animation: none !important; }
+  html { scroll-behavior: auto; }
+  .stage::before, .pulse, .dying, .striking, .flatline, .rise, .rise-slow, .glow, .breathe, .doomed { animation: none !important; }
 }

@@ -2,14 +2,15 @@ import Link from "next/link";
 import { links } from "@/lib/config";
 
 /** Static chrome for sub-pages (the arena has its own live header). */
-export function SiteHeader({ here }: { here?: "proof" | "build" | "name" }) {
+export function SiteHeader({ here, wide = false }: { here?: "proof" | "build" | "name"; wide?: boolean }) {
   const item = (href: string, label: string, key: string) => (
     <Link href={href} className={here === key ? "text-ink" : "text-muted hover:text-ink"}>
       {label}
     </Link>
   );
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-4">
+    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-bg/60 backdrop-blur-xl">
+      <div className={`mx-auto flex w-full ${wide ? "max-w-7xl" : "max-w-6xl"} flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6`}>
       <Link href="/" className="flex items-baseline gap-3">
         <span className="font-mono text-sm font-semibold tracking-[0.3em] text-ink">LAST NAME STANDING</span>
         <span className="hidden text-xs text-faint sm:inline">ENSv2 · Bloxchain · Chainlink · Sepolia</span>
@@ -19,6 +20,7 @@ export function SiteHeader({ here }: { here?: "proof" | "build" | "name" }) {
         {item("/proof", "Proof", "proof")}
         {item("/build", "Build on it", "build")}
       </nav>
+      </div>
     </header>
   );
 }
@@ -26,7 +28,7 @@ export function SiteHeader({ here }: { here?: "proof" | "build" | "name" }) {
 export function SiteFooter() {
   return (
     <footer className="mt-12 border-t border-line pt-6 text-xs text-faint">
-      Read live from Sepolia: the Arena&apos;s events and ENSv2 through the Universal Resolver{" "}
+      Read live from Sepolia through the ENS Universal Resolver{" "}
       <a className="underline decoration-line" href={links.urRead()} target="_blank" rel="noreferrer">0xeEeE…EeEe</a>. No database.
     </footer>
   );
@@ -34,10 +36,12 @@ export function SiteFooter() {
 
 export function Page({ children, here }: { children: React.ReactNode; here?: "proof" | "build" | "name" }) {
   return (
-    <div className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-16 sm:px-6">
+    <div className="w-full">
       <SiteHeader here={here} />
-      {children}
-      <SiteFooter />
+      <div className="mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-16 sm:px-6">
+        {children}
+        <SiteFooter />
+      </div>
     </div>
   );
 }
