@@ -68,6 +68,25 @@ export interface SeasonRecord {
   createTx?: Hex;
   startTx?: Hex;
   agents: SeasonAgentRecord[];
+  run?: SeasonRun; // Step 7: written by the runner as the season plays out
+}
+
+/** Step 7: one round as played on-chain. Keyed by agent label. */
+export interface RoundRun {
+  commits: Record<string, Hex>; // relayed by the broadcaster, signed by each agent key
+  reveals: Record<string, Hex>;
+  theses: Record<string, Hex>; // lns.thesis written by the agent key itself
+  settleTx?: Hex;
+  outcomes?: number; // bitmask: ETH up, BTC up, |ETH| > x1, |ETH| > x2
+  eliminated?: string;
+  eliminateTx?: Hex;
+}
+
+export interface SeasonRun {
+  fans?: { name: string; owner: Address; tx: Hex }[];
+  rounds: Record<string, RoundRun>;
+  champion?: string;
+  claimTx?: Hex;
 }
 
 /** Step 6: the agent policy installed on a vault (two signed batches). */
@@ -116,6 +135,25 @@ export function loadDeployments(): Deployments {
 export function saveDeployments(d: Deployments): void {
   mkdirSync(dirname(DEPLOYMENTS_PATH), { recursive: true });
   writeFileSync(DEPLOYMENTS_PATH, JSON.stringify(d, null, 2) + "\n");
+}
+
+/** Reload, change, save: the runner and one-off scripts can both write without losing each other's edits. */
+export function updateDeployments(f: (d: Deployments) => void): Deployments {
+  const d = loadDeployments();
+  f(d);
+  saveDeployments(d);
+  return d;
+}
+
+/** The run record of season n, created on first use (inside updateDeployments). */
+export function seasonRun(d: Deployments, n: bigint | string): SeasonRun {
+  const s = d.seasons?.[n.toString()];
+  if (!s) throw new Error(`season ${n} not in deployments`);
+  return (s.run ??= { rounds: {} });
+}
+
+export function roundRun(run: SeasonRun, r: bigint | string): RoundRun {
+  return (run.rounds[r.toString()] ??= { commits: {}, reveals: {}, theses: {} });
 }
 
 export function requireAccount(d: Deployments, name: string): AccountRecord {

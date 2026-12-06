@@ -40,7 +40,7 @@ export const HOUSE_AGENTS: HouseAgent[] = [
     key: "AGENT_LLM",
     vault: "vault-llm",
     identity: "llmbot",
-    context: "Language model reading recent price action; publishes its reasoning in lns.thesis.",
+    context: "Contrarian: leans against the last hour's move. Label kept from the original plan; no language model is used.",
   },
 ];
 

@@ -770,21 +770,180 @@ README.md                         "Governed agents (Bloxchain)": per-vault polic
   - the agents call `signAndRelay(agent, vault, arena, "commit" | "reveal", args)`;
   - the first live commit fills the README's "allowed" row.
 
-### Step 7: Runner (keeper + 4 agents) and Season 0 overnight
-- **Fleet discovery:** read living agents from Sₙ's events and `getStatus`, and each agent's key from its ENSIP-28 record. Only the private keys come from env.
-- **Agents.** Price inputs come from Binance public klines (no key).
-  - `half`: 50 on everything.
-  - `mom`: sign of the recent return.
-  - `vol`: realised volatility → P(|move| > X) under a normal model.
-  - `llm`: Claude, given recent candles, returns JSON probabilities plus a thesis. Load the `claude-api` skill at this step and use a current model.
-- **Commit flow:** persist `p` and the salt to disk **before** committing; reveal at `T_lock`; write the thesis after commit closes.
-- **Every commit and reveal goes through `src/vault.ts`** (built in Step 6).
-  - The broadcaster sends one transaction at a time (one EOA nonce).
-  - Each agent signs only after its previous meta-transaction has landed (Bloxchain nonces run in sequence per signer).
-  - The first live commit of Season 0 is recorded as the "allowed" evidence row.
-- **Keeper:** settle once both feeds have their rounds, then eliminate, then finalize. Every action is idempotent and the keeper picks up correctly after a restart.
-- **Hosting:** Railway or Fly with a volume, pm2 and a `/health` route. Fallback: the Mac with `caffeinate`.
-- **Done when** Season 0 is running unattended with all 4 vaults committing.
+### Step 7: Runner (keeper + 4 agents) and Season 0 (re-planned Sun 10:15 IST)
+
+**Where we are.** It is Sun 10:10 IST, with about 12h to the deadline, so CP3 was missed by about 8h. The CP3 cut rule applies: Season 0 runs at midday while Step 8 is built.
+- Season 0 is in SETUP; the 4 vaults are governed (Step 6).
+- The PrizePool is empty, and the prize request (txId 3) has been approvable since 09:26 IST.
+- Balances: deployer 0.0597, broadcaster 0.0200, AGENT_VOL 0.001, the other agent keys 0.
+- **Your decisions:**
+  - no Claude at runtime, so `llm` becomes a rule-based contrarian;
+  - approve the prize now and create the `fresh` request.
+
+**Measured just now, and it shapes the agents.** Sepolia ETH/USD and BTC/USD update in two ways:
+- on a **~1% deviation**: the last 24 such updates moved 100–150 bp;
+- on a **~60-min heartbeat**: those moved 2–85 bp.
+
+Gaps between updates ran 1–61 min. Two consequences:
+- **Many windows settle "no move".** The lock and resolve prices are the first rounds at or after `tLock` and `tRes`. With a 20-min horizon, roughly half the windows contain no update, and then all four questions settle false.
+- **Whether an update lands is largely predictable.** It depends on how old the latest round is: a round already 45 min old is due a heartbeat within about 15 min.
+
+So the skill here is modelling **the oracle**, not the market. That's the agents' edge, and their theses say so.
+
+**Files** (no contract changes):
+```
+runner/src/market.ts      feed history (48 h, viem multicall, incremental), firstAtOrAfter, outcomesFor (mirrors
+                          Arena.outcomesFor), backtest(lockLead, resLead, x1, x2, ageNow) → conditional base rates
+runner/src/agents.ts      strategies by label: half · mom · vol · llm(contrarian) → { p: [4], thesis (≤ 280 chars) }
+runner/src/fleet.ts       discover: Arena.seasonInfo/agentInfo → ENS getStatus (season registry) + ENSIP-28
+                          accounts[11155111] read through the Universal Resolver must equal the Arena's key → match a
+                          local key by address. No HOUSE_AGENTS import: an agent we hold no key for is skipped.
+runner/src/state.ts       one file per play: state/<arena>/s<n>/r<r>/<label>.json {p, salt, h, thesis, llm io, txs};
+                          write tmp → fsync → rename BEFORE the commit is signed (STATE_DIR overridable)
+runner/src/keeper.ts      settle (findRoundAt ×4) · Eliminator.eliminate · PrizePool.claim (only if pool ≥ prize)
+runner/scripts/runner.ts  loop every 10 s on chain time (never Date.now); flags --once, --dry, --selftest
+runner/scripts/15-start.ts  preflight (fleet ok, vault audit, balances, Chainlink fresh) → startSeason(n) as DEPLOYER
+runner/scripts/fan.ts     registerFan via BROADCASTER (permissionless), then a UR check that the fan name resolves
+runner/scripts/02-fund.ts + AGENT_MOM/HALF/LLM 0.0005 ETH (thesis writes from the agent keys)
+runner/src/deployments.ts + seasons[n].run: startTx, rounds{r: commits, reveals, theses, settleTx, outcomes,
+                          eliminateTx, eliminated}, finished, claimTx (reload-modify-save; only the runner writes it)
+runner/package.json       runner, runner:bg / runner:stop (nohup caffeinate + restart loop → state/runner.log),
+                          season:start, fan (no new dependencies)
+runner/src/league.ts      llm's agent-context → the contrarian description (for later seasons)
+```
+**No Claude at runtime (your decision).** The `llm` label is already registered in Season 0, so it stays. Its strategy becomes rule-based, and the records say so honestly:
+- the deployer still holds the `agent-context` setter on each resolver (granted in Step 5);
+- one `setText` rewrites `llm.s0`'s `agent-context` to: "Contrarian: leans against the last hour's move. Label kept from the original plan; no language model is used."
+Reused as is:
+- `signAndRelay`, `relay` and `signAndSubmit` from `src/vault.ts`;
+- `findRoundAt` from `src/chainlink.ts`;
+- `send`, `read` and `whyRefused` from `src/tx.ts`;
+- `dnsEncode`, `namehash`, `labelId` and `accountsKey` from `src/ens.ts`;
+- the UR read pattern in `scripts/roles.ts`.
+
+**Each tick** (the chain is the source of truth; state files hold only what the chain can't: p and the salt before reveal):
+1. **SETUP:** idle with "waiting for season:start".
+   **FINISHED:** claim if the pool holds ≥ prize, else log "approve the prize request".
+2. **LIVE, round r, before `commitClose`:** for each live agent we hold a key for, with no commitment yet:
+   1. decide (or reuse an existing file);
+   2. fsync the file;
+   3. compute `h` with `Arena.commitmentOf`;
+   4. `signAndRelay` the commit.
+
+   Decisions start in parallel, but sends go one at a time because the broadcaster has a single nonce. `llm` goes last.
+3. **`commitClose` ≤ now < `tRes`:** reveal every committed, unrevealed entry from its file. Then write `lns.thesis` from the agent key with `setText`, best effort.
+4. **now ≥ `tRes` and not settled:** find the four rounds. If all exist, `settle`; otherwise log, e.g., "waiting for ETH round ≥ tRes (latest 37 min old)".
+5. **Settled and not eliminated:** `Eliminator.eliminate(season)`. The next round opens in the same transaction.
+
+**How it fails safe:**
+- **A failed commit:** retried until `commitClose`, re-signing on `InvalidNonce`.
+- **A crash between commit and reveal:** the file was fsynced before signing, so the reveal works after a restart.
+- **A committed entry with no file:** a loud error. It can only happen if the disk was wiped.
+- **An inner `AlreadyCommitted` or `AlreadyRevealed`:** treated as done.
+- **Keeper transactions:** always simulated first, so a stale read only delays them by one tick.
+- **Keys on the runner:** only the BROADCASTER and the 4 agent keys. **DEPLOYER is never loaded:** `startSeason` is a separate, deliberate command.
+
+**Strategies:**
+
+| Agent | Rule |
+|---|---|
+| `half` | 50 on every question: the control |
+| `vol` | Backtest the exact settlement rule over the last 48 h of the same feeds, conditioned on the latest round's age (±7.5 min; unconditional if fewer than 30 samples). Laplace-smoothed, clamped to 3..97 |
+| `mom` | Unconditional base rates for the two move questions. For ETH-up and BTC-up: P(any update in the window) × 0.7 toward the last hour's direction, or × 0.3 against it |
+| `llm` (contrarian) | `mom`'s rule mirrored: the same base rates for the move questions, but it leans *against* the last hour's direction (× 0.7 against, × 0.3 with). Paired with `mom`, the league tests both directional bets against the oracle model (`vol`) and the control (`half`) |
+
+**Rehearsal on an anvil fork**, with a scratch `DEPLOYMENTS_FILE` and `STATE_DIR`:
+1. Set balances with `anvil_setBalance`, then run `season:start 0` on the fork.
+2. The runner should send 4 commits.
+3. Warp 300 s; the reveals should go through.
+4. **Kill the runner mid-reveal and restart it:** the remaining reveals should come from the files, and the theses should be written.
+5. Warp past `tRes`: the runner should report "waiting for Chainlink".
+
+The fork's feeds are frozen, so settle and eliminate can't run there. They're covered three ways:
+- the Step 5 fork test, which used a MockOracle;
+- Step 4's round-finder check against the compiled oracle;
+- `runner --selftest` on live Sepolia. It finds the round ids for a window that closed 40 minutes ago, then calls `oracle.priceAt` on all four with `eth_call` and checks `outcomesFor`. Nothing is sent.
+
+**Live run:**
+1. `npm run typecheck`.
+2. `npm run fund`.
+3. `npm run vaults` (still 50/50), then `runner -- 0 --selftest`, then `runner -- 0 --dry --once`. The last one verifies the fleet through ENS and prints all 4 decisions, but sends nothing.
+4. As DEPLOYER, rewrite `llm.s0`'s `agent-context` record to the contrarian description.
+5. **Prize (approved):**
+   - `npm run request -- approve prize` (COUNCIL1) puts 0.05 ETH in the PrizePool, so the keeper pays Season 0's champion vault when the season ends.
+   - `npm run request -- create fresh` (REFEREE) unlocks Mon around 10:30 IST. It gives the video its "early approve rejected" shot and funds Season 1.
+6. `npm run runner:bg`: it idles in SETUP.
+7. `npm run fan -- 0 <agent> demo <throwaway address>`, once per agent. You can join under your own wallet the same way at any time while that agent is alive.
+8. **`npm run season:start -- 0`** opens round 0. Then watch:
+   - the 4 commits (the first fills the README's "allowed" row);
+   - the reveals;
+   - the theses.
+9. Chainlink → settle → eliminate: the loser and its demo fan stop resolving through the UR, and round 1 commits land.
+10. Meanwhile:
+   - write the README Season 0 section;
+   - refresh `docs/build-plan.md`;
+   - check that no `.env` file or `_PK=0x…` string is staged;
+   - commit "Step 7: runner (keeper + 4 agents), Season 0 live".
+
+**Done when:**
+- Round 0 has gone commit → reveal → settle → elimination → round 1 commits with nobody intervening.
+- The eliminated agent and its fan fail in a UR read.
+- The restart test passed on the fork.
+- Then pause. Season 0 keeps running into Step 8.
+
+**Estimate:**
+- build 10:30–12:30;
+- rehearsal 12:30–13:00;
+- live start about 13:15;
+- round 0 done about 14:15–14:45;
+- Season 0 done about 16:00–17:00, while Step 8 is being built.
+
+**Revised remaining timeline (IST).** Tier B is dropped, because the video can't start by 17:30 with it.
+
+| When | Work |
+|---|---|
+| 10:30–13:15 | Step 7: build, rehearse, start Season 0 |
+| 13:15–16:30 | Step 8, cut to one page (Live + Proof + fan join) while Season 0 runs |
+| 16:30–17:00 | Step 9 lite: deploy Season 1 in SETUP; start it about 21:15 so it's live at the deadline |
+| 17:00–18:00 | Step 11: README, `FEEDBACK.md`, `AI_USAGE.md` |
+| 18:00–21:00 | Step 12: video |
+| 21:00–22:00 | Submit to both tracks |
+
+**Hosting:** the Mac, with `caffeinate` and a restart loop. Moving to a host is part of Step 9 only if there's time.
+
+### Step 7 result: Sun ~11:45 IST, Season 0 live; round 0 eliminated `half` with nobody intervening
+- **`runner --selftest` passes on live Sepolia.** For a window that already closed:
+  - the deployed oracle accepts exactly the four rounds the keeper finds;
+  - it refuses the next round;
+  - the outcomes match `Arena.outcomesFor`.
+
+  All four agents were discovered through ENS, with their ENSIP-28 keys matching the Arena's.
+- **Fork rehearsal passed:**
+  - preflight → start;
+  - 4 commits through the vaults;
+  - **the runner was killed after 1 reveal; on restart, the other 3 came from the fsynced files**;
+  - 4 theses written by the agent keys;
+  - a fan join that resolves;
+  - the `agent-context` rewrite;
+  - "waiting for Chainlink".
+- **Live on Sepolia:**
+  - the agent keys and the RELAYER were funded;
+  - the vault audit is still ALL PASS;
+  - `llm.s0`'s `agent-context` now says "contrarian";
+  - **prize txId 3 approved by COUNCIL1**, so the PrizePool holds 0.05 ETH;
+  - the `fresh` request (txId 5) unlocks Mon 10:38 IST;
+  - 4 demo fans joined;
+  - `startSeason(0)` passed preflight, including the runner heartbeat.
+- **Round 0, live, unattended:**
+  - 4 commits, 4 reveals, 4 theses. The first live "allowed" commit was `mom`'s.
+  - The keeper waited about 35 min for Chainlink, then settled with outcomes `0000`. Neither feed published between lock and resolve (lock price = resolve price, checked on-chain), so it was "no move".
+  - Scores (ln ×1e6): `mom` −1.66M, `vol` −1.82M, `llm` −2.30M, `half` −2.77M. So **`half` was eliminated**.
+  - `half.s0` and `demo.half.s0` revert `ResolverNotFound` through the UR, while `halfbot.eth` still resolves.
+  - Round 1 opened in the same transaction, and its 3 commits landed within 50 s.
+- **A reorg-style reordering hit live.** `vol`'s first commit was included in the *same block as `startSeason`, but ahead of it*, so it failed inside the vault with `WrongPhase`. The runner retried from the saved play on the next tick and landed inside the window. Saved to memory.
+- **New key:** `RELAYER`, which pays gas for fan joins (CLI now, the web app in Step 8) and holds no rights anywhere.
+- **Decided:** no LLM at runtime.
+- **Security note:** a `pgrep -fl` liveness check printed the runner's environment, including two Sepolia agent keys, into the local session output. Nothing was sent to any outside service. Those keys can only sign commit/reveal and hold under 0.001 test ETH. From now on, check liveness with `pgrep -f … | wc -l` or the heartbeat file.
 
 ### Step 8: Web app
 - **`/` Live:**

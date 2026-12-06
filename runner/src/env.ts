@@ -38,6 +38,7 @@ export const ROLES = [
   "AGENT_MOM",
   "AGENT_HALF",
   "AGENT_LLM",
+  "RELAYER", // Step 7+: pays gas for permissionless fan joins (CLI and web); holds no rights anywhere
 ] as const;
 export type Role = (typeof ROLES)[number];
 

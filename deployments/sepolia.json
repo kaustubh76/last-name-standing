@@ -51,7 +51,8 @@
       "requestTx": "0x1f7646fa2304bfa05efba946f536f4f0b2976fe8f368ef632ab4301b96760f0e",
       "releaseTime": "1796529384",
       "releaseTimeUtc": "2026-12-06T03:56:24.000Z",
-      "status": "pending"
+      "status": "approved",
+      "resolveTx": "0xde9a4d00480068215587b7cb0f7c13422c3f053c87fcf0ac1c1ad410fe979a22"
     },
     "mismatch": {
       "txId": "4",
@@ -62,12 +63,23 @@
       "releaseTime": "1796529408",
       "releaseTimeUtc": "2026-12-06T03:56:48.000Z",
       "status": "pending"
+    },
+    "fresh": {
+      "txId": "5",
+      "payee": "0x45dD6b00988bD23fcBAE62D7e71423b51A0C7688",
+      "valueWei": "50000000000000000",
+      "requester": "0xbb425A25EE43C2B20e3fe609f2fA1B63e2a6C90D",
+      "requestTx": "0x1eed313fea1b2420910717e71b9763b8d5ce73a20bf99175f67c783cf9a492cc",
+      "releaseTime": "1796620128",
+      "releaseTimeUtc": "2026-12-07T05:08:48.000Z",
+      "status": "pending"
     }
   },
   "funding": {
     "BROADCASTER": [
       "0x2f8e271009ab761c48eddab5be207d0599c36e55483d4a9e077977ddd85f76fe",
-      "0x856b97dcbeb17b31cab9bc0caee69724e1c37f03afd8c4597c5dbad0db6c78f7"
+      "0x856b97dcbeb17b31cab9bc0caee69724e1c37f03afd8c4597c5dbad0db6c78f7",
+      "0xa30b830513b7fc0393b695269f7933caf76fd694bbab7919044f3ef27757d7cf"
     ],
     "REFEREE": [
       "0xad3c67b0fb3456ca30278426019fd00d1bae1eb48680515ce2742e73a3e49d5e",
@@ -83,7 +95,20 @@
       "0x425285a6db7859e0ec2d1dbeaf36e1267aeffaf43e8ee372a2ee3fff7cb55057"
     ],
     "AGENT_VOL": [
-      "0xc516da320439d5f446243960d9ae35a068cce461d8a79b926092d9afbd037ecf"
+      "0xc516da320439d5f446243960d9ae35a068cce461d8a79b926092d9afbd037ecf",
+      "0x85ac6743c05b861b38d22df4ead296aa802556c0999b0895e6b107aa89bc6437"
+    ],
+    "AGENT_MOM": [
+      "0x54534acff33a2c6b5de333dd8b70b03f605688866af71587cc7bf3c14eb8abe1"
+    ],
+    "AGENT_HALF": [
+      "0x01b56e5eb7e482635dfca6547cc02fdfe22dc3b5a01496af95eaee00b0269346"
+    ],
+    "AGENT_LLM": [
+      "0x54cf0361d6f3697cfe951977663d435f07d676f5ba39c28ec586c0af781c385e"
+    ],
+    "RELAYER": [
+      "0x887d574b7832bf4a4418d3fd4fdccda94ddd1072242b281f4cbda14599cf272e"
     ]
   },
   "prizePool": {
@@ -220,7 +245,67 @@
       ],
       "registryTx": "0xc8d6f7e963eb246036bbd047ca68a711e53c5a1d8517a1b586d2ecf11688118b",
       "parentEntryTx": "0x9c64969711b0cc6847fc8df08ddd24c0baf9992964ee055a8447e44a49087e56",
-      "createTx": "0xd8def63c08d543dcb7b36bb1e53ed820f503ccd941b09018d9dff03beceeba84"
+      "createTx": "0xd8def63c08d543dcb7b36bb1e53ed820f503ccd941b09018d9dff03beceeba84",
+      "run": {
+        "rounds": {
+          "0": {
+            "commits": {
+              "mom": "0xfbbcfca8b60d336da58704a2e667c046fcea0952664842023e45cf7dfc0c1573",
+              "half": "0xb46fa136126d3c73b0f37d1378a34415a007368cc48b377ae1b4ea215d54d25b",
+              "llm": "0x485476523cfc066647d73dd0de29378050118005c31ad53e346d9951089bd839",
+              "vol": "0x9bd1c0db2f01b3562d1835ef6e4d88684c87b7966e980d5678e706d8087d24a8"
+            },
+            "reveals": {
+              "vol": "0xb1fcadfe01f215704ef2813e33793a8ca7890b0e1d6796d7d38a5302ab72c741",
+              "mom": "0x07f46d92b94bb95ab0a1d3778458ab400fe665297f9616493b156cc2ae87463c",
+              "half": "0xe4e609c4f3f7d8dbb5dcb8faa8efa71ffc813a3da6285444904bb6e8d6893ea9",
+              "llm": "0xf48ef4b648d87165596c9380d7b4a8610766595033a980ce05f210e1c2caa9e1"
+            },
+            "theses": {
+              "vol": "0x9096e91d3162fb7c988a8fa400f877c8882556e6e779537573b59aaa24e684f7",
+              "mom": "0x54cdc1b1c6f43f5121025beacd0bae2b92dfc37a8a57de5d4d27b68026d76e25",
+              "half": "0x1bdf3784bc152f316fc9279846b390aec4b2d1842120c487ddfae36e2ec9b8bd",
+              "llm": "0xa6fb43bda7b9228e2e4878b4b15dc89c7c8edc7cfc3a0565633d718ef33396f6"
+            },
+            "settleTx": "0x677a262fa485a8b60189e47bd3fdf600572d7b80f359cc2f0605a52ea3bb678a",
+            "outcomes": 0,
+            "eliminated": "half",
+            "eliminateTx": "0x76190ccbcd4bfc23ebc39580c8828caa32532ec713bc4b4e8341aa4c67b04a26"
+          },
+          "1": {
+            "commits": {
+              "vol": "0x0ea9d794fbd3e1af8b2d3b326ed25f3cc67fbeed0b2738ff503ae3b2016214e2",
+              "mom": "0x476f0dc5f9cbb11745e41357cbe9cc5cf77308fa69b4eaf458ffe01c9f288709",
+              "llm": "0xf6c91835440fef8b0025f1aeda93cb2c7f2ebc66b08ab5d81f4a7470192b0bc0"
+            },
+            "reveals": {},
+            "theses": {}
+          }
+        },
+        "fans": [
+          {
+            "name": "demo.vol.s0.lastname.eth",
+            "owner": "0x41483175AB3CD73862A4d2cf1BDc47571e56B179",
+            "tx": "0xd25144536122afb3ec8f93e907d278f5413c7f911a89653f3a92399f4019ea4a"
+          },
+          {
+            "name": "demo.mom.s0.lastname.eth",
+            "owner": "0x987E5331E06781fbB4409B609ffFBa19077c495c",
+            "tx": "0xff85c552f2b1a2254c1c0d72a9cbf7a8fee4824331eba97cc9a49b64e2541e6a"
+          },
+          {
+            "name": "demo.half.s0.lastname.eth",
+            "owner": "0x2c94EC90D46710D5DE7aE054589664a92db5777E",
+            "tx": "0x5015e7923d7f7bd78f626e0375508b4822cceef254921e2c10d7a0ceaac8c3ec"
+          },
+          {
+            "name": "demo.llm.s0.lastname.eth",
+            "owner": "0x5eEC2A5D20677468375F90Af107BB52EfD96b6BB",
+            "tx": "0x0a0560bc2b659247993488d9b024f3a09c6838e6580471d61bbd5f8f8880ab93"
+          }
+        ]
+      },
+      "startTx": "0x574743ff504d8dd346f6ad8e3cd05896c9f4f2154bb5bb938ec2eafd6673eda6"
     }
   },
   "vaults": {

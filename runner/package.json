@@ -19,7 +19,15 @@
     "vaults:config": "tsx scripts/13-vaults.ts",
     "vaults:evidence": "tsx scripts/14-vault-evidence.ts",
     "vaults": "tsx scripts/vaults.ts",
-    "vaults:smoke": "tsx scripts/vault-smoke.ts"
+    "vaults:smoke": "tsx scripts/vault-smoke.ts",
+    "runner": "tsx scripts/runner.ts",
+    "runner:bg": "sh scripts/runner-bg.sh",
+    "runner:stop": "sh scripts/runner-stop.sh",
+    "season:start": "tsx scripts/15-start.ts",
+    "fan": "tsx scripts/fan.ts",
+    "context": "tsx scripts/context.ts",
+    "resolve": "tsx scripts/resolve.ts",
+    "season:report": "tsx scripts/season-report.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",

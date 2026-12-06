@@ -10,6 +10,11 @@ const GAS_TARGETS: [Role, bigint][] = [
   ["COUNCIL1", parseEther("0.003")],
   ["COUNCIL2", parseEther("0.003")],
   ["AGENT_VOL", parseEther("0.001")], // Step 6 evidence: sends two refused transactions itself
+  // Step 7: each agent key writes its own lns.thesis (an ENS setter grant), so it needs a little gas.
+  ["AGENT_MOM", parseEther("0.0005")],
+  ["AGENT_HALF", parseEther("0.0005")],
+  ["AGENT_LLM", parseEther("0.0005")],
+  ["RELAYER", parseEther("0.005")], // fan joins (npm run fan, later the web app)
 ];
 const TREASURY_TARGET = parseEther(process.env.TREASURY_FUND_ETH ?? "0.06");
 
